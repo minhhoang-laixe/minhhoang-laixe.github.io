@@ -1,0 +1,73 @@
+rules_version = '2';
+// Quy tắc phân quyền cho app Minh Hoàng. Dán toàn bộ vào Firebase → Firestore → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function ns() { return get(/databases/$(database)/documents/nhansu/$(request.auth.uid)).data; }
+    function hasNs() { return signedIn() && exists(/databases/$(database)/documents/nhansu/$(request.auth.uid)); }
+    function isOwner() { return signedIn() && request.auth.uid == '__OWNER_UID__'; }
+    function role() { return isOwner() ? 'chu' : (hasNs() ? ns().role : ''); }
+    function isRole(list) { return role() == 'chu' || role() in list; }
+    function anyRole() { return role() in ['chu', 'ql', 'kd', 'kt', 'dh', 'gv']; }
+    function myTeacher() { return hasNs() ? ns().get('teacherId', '') : ''; }
+
+    // Nhân sự: ai đăng nhập có vai trò đều xem được tên; chỉ Chủ cấp/thu hồi quyền.
+    match /nhansu/{uid} {
+      allow read: if anyRole();
+      allow write: if isOwner() || role() == 'chu';
+    }
+    match /cfg/{id} {
+      allow read: if anyRole();
+      allow write: if role() == 'chu';
+    }
+    match /data/users/{uid}/prefs {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Danh mục dùng chung
+    match /gv/{id}  { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']); }
+    match /xe/{id}  { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']); }
+    match /hv/{id}  { allow read: if anyRole(); allow write: if isRole(['ql', 'kd', 'dh']); }
+    match /lich/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'kd', 'dh']); }
+    match /congtay/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']); }
+
+    // Phiên học: Điều hành/Quản lý sửa mọi phiên; Giáo viên chỉ phiên của mình và chưa được xác nhận.
+    match /phien/{id} {
+      allow read: if anyRole();
+      allow write: if isRole(['ql', 'dh']);
+      allow create: if role() == 'gv' && request.resource.data.teacherId == myTeacher() && request.resource.data.status != 'ok';
+      allow update: if role() == 'gv' && resource.data.teacherId == myTeacher() && resource.data.status != 'ok'
+                    && request.resource.data.teacherId == myTeacher() && request.resource.data.status != 'ok';
+    }
+
+    // Nghỉ làm: người duyệt sửa mọi đơn; mỗi người tự gửi/huỷ đơn của mình.
+    match /nghi/{id} {
+      allow read: if anyRole();
+      allow write: if isRole(['ql', 'dh']);
+      allow create, update: if anyRole()
+        && (request.resource.data.get('teacherId', '') == myTeacher() && myTeacher() != ''
+            || request.resource.data.get('pid', '') == request.auth.uid)
+        && request.resource.data.status in ['cho', 'huy'];
+    }
+
+    // Tiền: sổ thu chi, khách, cộng tác viên
+    match /thuchi/{id} { allow read, write: if isRole(['ql', 'kt', 'kd']); }
+    match /khach/{id}  { allow read: if isRole(['ql', 'kt', 'kd']); allow write: if isRole(['ql', 'kd']); }
+    match /ctv/{id}    { allow read: if isRole(['ql', 'kt', 'kd']); allow write: if isRole(['ql', 'kd']); }
+
+    // Quỹ tạm ứng: Kế toán duyệt; giáo viên chỉ xem và gửi đơn của mình.
+    match /tamung/{id} {
+      allow read: if isRole(['ql', 'kt']) || (role() == 'gv' && resource.data.teacherId == myTeacher());
+      allow write: if isRole(['kt']);
+      allow create: if role() == 'gv' && request.resource.data.teacherId == myTeacher()
+                    && request.resource.data.status == 'cho' && request.resource.data.kind in ['ung', 'chi'];
+      allow update: if role() == 'gv' && resource.data.teacherId == myTeacher() && resource.data.status in ['cho', 'bs']
+                    && request.resource.data.teacherId == myTeacher() && request.resource.data.status in ['cho', 'huy'];
+    }
+
+    // Riêng Chủ
+    match /taisan/{id} { allow read, write: if role() == 'chu'; }
+    match /datanh/{id} { allow read, write: if role() == 'chu'; }
+  }
+}
