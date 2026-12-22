@@ -2020,6 +2020,7 @@ const OWNER_UID='KVIWJLfQvQaBpekFy8SzUUoq0nz2';
 const EMAIL_DOM='@minhhoang-laixe.firebaseapp.com';
 const phoneOf=p=>String(p||'').replace(/\D/g,'').replace(/^84/,'0');
 const phoneEmail=p=>phoneOf(p)+EMAIL_DOM;
+if(typeof firebase==='undefined'){setTimeout(()=>{const d=document.createElement('div');d.id='login';d.style.display='flex';d.innerHTML='<div id="lgf"><h1>Không tải được phần đăng nhập</h1><p>Máy không tải được thư viện của Google. Kiểm tra mạng, tắt VPN/chặn quảng cáo nếu có, rồi tải lại.</p><button class="btn p" onclick="location.reload()">Tải lại</button></div>';document.body.appendChild(d)},0);throw new Error('no firebase')}
 firebase.initializeApp(FB_CFG);
 const AUTH=firebase.auth();
 db=firebase.firestore();
@@ -2054,15 +2055,22 @@ function startData(){
  ready.add('ns');done();refresh();
 }
 let NS_ROLE='';
+function stuckBox(title,msg){let el=$('#login');if(!el){el=document.createElement('div');el.id='login';document.body.appendChild(el)}
+ el.innerHTML=`<div id="lgf"><h1>${title}</h1><p>${msg}</p><div class="acts" style="justify-content:center;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn p" id="stR">Tải lại</button><button type="button" class="btn" id="stO">Đăng xuất</button></div></div>`;
+ el.style.display='flex';$('#stR').onclick=()=>location.reload();$('#stO').onclick=async()=>{try{await AUTH.signOut()}catch{}location.reload()}}
+function showNoRole(){stuckBox('Chưa được cấp quyền',`Tài khoản <b>${esc(ME.phone||'')}</b> đã đăng nhập nhưng chưa có vai trò trong app (chưa được tạo ở Phân quyền, hoặc đã bị thu hồi).<br><br>Báo Chủ trung tâm vào <b>Phân quyền</b> kiểm tra số này. Nếu bạn đăng nhập nhầm số, bấm Đăng xuất để vào lại.`)}
+let STUCK=0;
 AUTH.onAuthStateChanged(async u=>{
  if(!u){for(const x of UNSUB)try{x()}catch{}UNSUB=[];mode='loading';showLogin();return}
  const el=$('#login');if(el)el.style.display='none';
+ clearTimeout(STUCK);STUCK=setTimeout(()=>{if(mode!=='db')stuckBox('Tải dữ liệu quá lâu','Mạng có thể đang chậm hoặc bị chặn. Bấm Tải lại. Nếu vẫn vậy, thử Đăng xuất rồi đăng nhập lại.')},25000);
  ME.id=u.uid;ME.owner=u.uid===OWNER_UID;ME.phone=phoneOf(u.email);
  db.collection('nhansu').onSnapshot(snap=>{S.ns.clear();for(const d of snap.docs)S.ns.set(d.id,{...d.data(),id:d.id});
    const me=S.ns.get(ME.id);ME.name=me?.name||(ME.owner?'Chủ trung tâm':ME.phone);
+   if(!ME.owner&&!me?.role){clearTimeout(STUCK);showNoRole();return}
    if(ME.owner&&!me)db.doc('nhansu/'+ME.id).set({role:'chu',name:'Chủ trung tâm',phone:ME.phone,upd:Date.now()}).catch(()=>{});
    const nr=role()+'|'+(me?.teacherId||'');if(nr!==NS_ROLE){NS_ROLE=nr;startData()}else refresh()},
-  err=>{toast(fbErr(err));ready.add('ns');refresh()});
+  err=>{clearTimeout(STUCK);if(!ME.owner){showNoRole();return}toast(fbErr(err));ready.add('ns');refresh()});
  db.doc('cfg/chung').onSnapshot(s=>{S.cfg=s.exists?s.data():null;refresh()},()=>{});
  db.doc('data/users/'+ME.id+'/prefs').onSnapshot(s=>{PREF=s.exists?{...s.data()}:{};refresh()},()=>{});
 });
