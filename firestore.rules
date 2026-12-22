@@ -73,6 +73,7 @@ service cloud.firestore {
     match /xekm/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']) || (role() == 'gv' && request.resource.data.teacherId == myTeacher()); }
     match /baoduong/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']) || (role() == 'gv' && request.resource.data.teacherId == myTeacher()); }
     match /dot/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'kd', 'dh']); }
+    match /anh/{id} { allow read: if role() == 'chu' || isRole(['ql', 'kt']) || (anyRole() && resource.data.by == request.auth.uid); allow create: if anyRole() && request.resource.data.by == request.auth.uid && request.resource.data.d.size() < 900000; allow update, delete: if role() == 'chu'; }
 
     // Riêng Chủ
     match /taisan/{id} { allow read, write: if role() == 'chu'; }

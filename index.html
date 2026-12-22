@@ -1105,10 +1105,10 @@ async function datPick(k,file){
 }
 async function datRead(){
  const frm=$('#frm');if(!(DIMG.s&&DIMG.e)){toast('Chọn đủ ảnh đầu ngày và cuối ngày');return}
- let sample=null;try{sample=await window.claude?.use?.('sample')}catch{}
+ let sample=null;try{sample=await fbUse('sample')}catch{}
  let lim=null;try{lim=sample&&await sample.limits()}catch{}
  const st=$('#dstat');
- if(!sample||!lim?.images){st.innerHTML='<span class="red">Chưa bật đọc ảnh tự động (cần nâng gói Firebase). Nhập tay vào các ô bên dưới.</span>';return}
+ if(!sample||!lim?.images){st.innerHTML='<span class="red">Chưa đọc ảnh tự động được. Nhập tay vào các ô bên dưới.</span>';return}
  $('#dread').disabled=true;
  try{const R={};for(const k of ['s','e']){st.textContent=`Đang đọc ảnh ${k==='s'?'đầu':'cuối'} ngày…`;R[k]=await sample.json(DAT_PROMPT,{images:[DIMG[k].blob],modelTier:'default'})}
   if([R.s,R.e].some(r=>r.km==null||p2m(r.gio)==null)){st.innerHTML='<span class="red">Không đọc được số "Đã học" trên một ảnh. Chụp lại rõ hơn hoặc nhập tay.</span>';return}
@@ -1120,7 +1120,7 @@ async function datRead(){
   const bad=[R.s,R.e].filter(x=>x.docRo===false).map(x=>x.ghiChu).filter(Boolean);
   st.innerHTML=`<div class="dres"><div class="drg"><div><span>Quãng đường</span><b>${nf.format(r.km)} km</b></div><div><span>Thời gian</span><b>${hm(r.m)}</b></div><div><span>Giờ đêm</span><b>${hm(r.ni)}</b></div><div><span>Giờ AT</span><b>${hm(r.at)}</b></div></div></div>`+(bad.length||R.s.docRo===false||R.e.docRo===false?`<div class="note w">Ảnh chưa rõ, kiểm tra kỹ: ${esc(bad.join('; ')||'một số ô')}</div>`:'')+(r.curE?'<div class="note w">Ảnh cuối ngày chụp khi phiên vẫn đang chạy: chỉ tính đến lúc chụp.</div>':'')+'<div class="note">Đã điền vào phiên. Kiểm tra lại rồi bấm gửi.</div>';
   frm.dispatchEvent(new Event('input'));
- }catch(e){st.innerHTML=`<span class="red">${e?.code==='rate_limited'?'Đang quá giới hạn đọc ảnh, thử lại sau ít phút.':e?.code==='not_granted'?'Chưa được phép đọc ảnh.':'Không đọc được ảnh, chụp lại hoặc nhập tay.'}</span>`}
+ }catch(e){st.innerHTML=`<span class="red">${e?.code==='rate_limited'?'Đang quá giới hạn đọc ảnh, thử lại sau ít phút.':e?.code==='not_granted'?(e.msg||'Chưa được phép đọc ảnh.'):'Không đọc được ảnh, chụp lại hoặc nhập tay.'}</span>`}
  finally{const b=$('#dread');if(b)b.disabled=!(DIMG.s&&DIMG.e)}
 }
 function datTop(p,locked){
@@ -1130,7 +1130,7 @@ function datTop(p,locked){
 }
 async function datSaveImgs(rec){
  if(!(DIMG.s&&DIMG.e))return'';
- try{const a=await window.claude?.use?.('assets');if(!a){if(DRES)rec.datRes={km:DRES.km,m:DRES.m,ni:DRES.ni,at:DRES.at};return''}const imgs={};for(const k of ['s','e'])imgs[k]=a?'/_blob/'+(await a.upload(DIMG[k].blob)).id:DIMG[k].url;rec.datImgs=imgs;if(DRES)rec.datRes={km:DRES.km,m:DRES.m,ni:DRES.ni,at:DRES.at};return''}
+ try{const a=await fbUse('assets');if(!a){if(DRES)rec.datRes={km:DRES.km,m:DRES.m,ni:DRES.ni,at:DRES.at};return''}const imgs={};for(const k of ['s','e'])imgs[k]=a?'fbimg:'+(await a.upload(DIMG[k].blob)).id:DIMG[k].url;rec.datImgs=imgs;if(DRES)rec.datRes={km:DRES.km,m:DRES.m,ni:DRES.ni,at:DRES.at};return''}
  catch(e){return'Không tải được ảnh DAT lên: '+(e?.message||'lỗi mạng')}
 }
 
@@ -1148,9 +1148,9 @@ async function invPick(file){
 }
 async function invRead(){
  const frm=$('#frm'),st=$('#istat');if(!IIMG){toast('Chọn ảnh hoá đơn trước');return}
- let sample=null;try{sample=await window.claude?.use?.('sample')}catch{}
+ let sample=null;try{sample=await fbUse('sample')}catch{}
  let lim=null;try{lim=sample&&await sample.limits()}catch{}
- if(!sample||!lim?.images){st.innerHTML='<span class="red">Chưa bật đọc ảnh tự động (cần nâng gói Firebase). Nhập tay các ô bên dưới.</span>';return}
+ if(!sample||!lim?.images){st.innerHTML='<span class="red">Chưa đọc ảnh tự động được. Nhập tay các ô bên dưới.</span>';return}
  $('#iread').disabled=true;st.textContent='Đang đọc hoá đơn…';
  try{const r=await sample.json(INV_PROMPT,{images:[IIMG.blob],modelTier:'default'});IRES=r;
   const set=(k,v)=>{if(v==null||v===''||!frm.elements[k])return;frm.elements[k].value=v};
@@ -1164,7 +1164,7 @@ async function invRead(){
   if(r.bienSo&&!car)warn.push(`Hoá đơn ghi biển số ${r.bienSo}, không có trong danh sách xe.`);
   st.innerHTML=(warn.length?warn.map(w=>`<div class="note w">${esc(w)}</div>`).join(''):'')+'<div class="note">Đã điền vào phiếu. Kiểm tra lại rồi bấm gửi.</div>';
   frm.dispatchEvent(new Event('input'));
- }catch(e){st.innerHTML=`<span class="red">${e?.code==='rate_limited'?'Đang quá giới hạn đọc ảnh, thử lại sau ít phút.':e?.code==='not_granted'?'Chưa được phép đọc ảnh.':'Không đọc được hoá đơn, chụp lại hoặc nhập tay.'}</span>`}
+ }catch(e){st.innerHTML=`<span class="red">${e?.code==='rate_limited'?'Đang quá giới hạn đọc ảnh, thử lại sau ít phút.':e?.code==='not_granted'?(e.msg||'Chưa được phép đọc ảnh.'):'Không đọc được hoá đơn, chụp lại hoặc nhập tay.'}</span>`}
  finally{const b=$('#iread');if(b)b.disabled=!IIMG}
 }
 const normP=s=>String(s||'').replace(/[^0-9a-z]/gi,'').toLowerCase();
@@ -1175,7 +1175,7 @@ function invTop(c,isNew){
 }
 async function invSaveImg(rec){
  if(!IIMG)return'';
- try{const a=await window.claude?.use?.('assets');if(!a){if(IRES)rec.ocr={lit:IRES.lit,donGia:IRES.donGia,tongTien:IRES.tongTien,soHD:IRES.soHD};return''}rec.img=a?'/_blob/'+(await a.upload(IIMG.blob)).id:IIMG.url;if(IRES)rec.ocr={lit:IRES.lit,donGia:IRES.donGia,tongTien:IRES.tongTien,soHD:IRES.soHD,nhienLieu:IRES.nhienLieu,nguoiBan:IRES.nguoiBan};return''}
+ try{const a=await fbUse('assets');if(!a){if(IRES)rec.ocr={lit:IRES.lit,donGia:IRES.donGia,tongTien:IRES.tongTien,soHD:IRES.soHD};return''}rec.img=a?'fbimg:'+(await a.upload(IIMG.blob)).id:IIMG.url;if(IRES)rec.ocr={lit:IRES.lit,donGia:IRES.donGia,tongTien:IRES.tongTien,soHD:IRES.soHD,nhienLieu:IRES.nhienLieu,nguoiBan:IRES.nguoiBan};return''}
  catch(e){return'Không tải được ảnh hoá đơn: '+(e?.message||'lỗi mạng')}
 }
 /* tiêu hao nhiên liệu theo xe: lít đã duyệt / km chạy trong tháng */
@@ -2164,6 +2164,36 @@ async function restoreAll(obj,label){
  for(let i=0;i<ops.length;i+=400){const b=db.batch();for(const[c,o]of ops.slice(i,i+400))b.set(db.collection(c).doc(o.id),{...o,upd:Date.now()});await b.commit();toast(`Đã ghi ${Math.min(i+400,ops.length)}/${ops.length}`)}
  toast('Đã khôi phục xong')}
 async function seed(){location.hash='cai-dat'}
+/* ===== Đọc ảnh bằng Gemini (Firebase AI Logic) & lưu ảnh nén trong Firestore ===== */
+const AI_V='12.19.0',AI_MODELS=['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-2.5-flash'];let _AI=null;
+async function aiModel(name){
+ if(!_AI){const A=await import(`https://www.gstatic.com/firebasejs/${AI_V}/firebase-app.js`),M=await import(`https://www.gstatic.com/firebasejs/${AI_V}/firebase-ai.js`);
+  const app=A.getApps().find(a=>a.name==='ai')||A.initializeApp(FB_CFG,'ai');_AI={M,ai:M.getAI(app,{backend:new M.GoogleAIBackend()})}}
+ return _AI.M.getGenerativeModel(_AI.ai,{model:name,generationConfig:{responseMimeType:'application/json',temperature:0}})}
+const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+function aiErr(e){const m=String(e?.message||e||'');const x=new Error(m);console.warn('AI',m);
+ if(/429|quota|exhausted|rate/i.test(m)){x.code='rate_limited';return x}
+ x.code='not_granted';
+ x.msg=/app.?check/i.test(m)?'Firebase đang chặn đọc ảnh (App Check). Vào AI Logic → tắt bắt buộc App Check.':/not.?enabled|has not been used|disabled|API_KEY|firebasevertexai|generativelanguage/i.test(m)?'Chưa bật Firebase AI Logic (Gemini Developer API) trong Firebase.':/fetch|network|import/i.test(m)?'Mất mạng, không gọi được máy đọc ảnh.':'';
+ if(!x.msg)x.code='';return x}
+async function aiJson(prompt,images){const parts=[prompt];for(const b of images||[])parts.push({inlineData:{data:await blobB64(b),mimeType:b.type||'image/jpeg'}});
+ let err;for(const m of AI_MODELS){try{const r=await(await aiModel(m)).generateContent(parts);const t=r.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,'');return JSON.parse(t)}
+  catch(e){err=e;if(!/not.?found|404|not supported|unsupported|billing|invalid model/i.test(String(e?.message)))break}}
+ throw aiErr(err)}
+async function smallJpeg(blob,max=1280,q=.6){try{const bm=await createImageBitmap(blob);const k=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ let b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(b&&b.size>600000)b=await new Promise(r=>c.toBlob(r,'image/jpeg',.4));return b||blob}catch{return blob}}
+async function fbUse(name){
+ if(name==='sample')return{limits:async()=>({images:true}),json:(p,o)=>aiJson(p,o?.images)};
+ if(name==='assets')return{upload:async blob=>{const b=await smallJpeg(blob);if(b.size>800000)throw new Error('Ảnh quá lớn');const id=uid('img');await db.doc('anh/'+id).set({d:await blobB64(b),t:'image/jpeg',by:ME.id,at:Date.now()});return{id}}};
+ return null}
+/* hiện ảnh đã lưu: src="fbimg:<id>" */
+const IMGC={};
+async function hydrateImgs(root=document){for(const el of root.querySelectorAll('img[src^="fbimg:"],a[href^="fbimg:"]')){const isA=el.tagName==='A',id=(isA?el.getAttribute('href'):el.getAttribute('src')).slice(6);
+ if(isA){el.removeAttribute('href');el.removeAttribute('target');el.dataset.fbimg=id;el.style.cursor='zoom-in';el.onclick=async ev=>{ev.preventDefault();const u=await imgUrl(id);if(u)window.open(u,'_blank')};continue}
+ el.setAttribute('src','data:image/gif;base64,R0lGODlhAQABAAAAACw=');el.alt='Đang tải ảnh…';imgUrl(id).then(u=>{if(u)el.src=u;else el.alt='Không xem được ảnh'})}}
+async function imgUrl(id){if(IMGC[id])return IMGC[id];try{const s=await db.doc('anh/'+id).get();if(!s.exists)return'';const d=s.data();const bin=atob(d.d),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return IMGC[id]=URL.createObjectURL(new Blob([u8],{type:d.t||'image/jpeg'}))}catch(e){console.warn(e);return''}}
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.matches?.('img[src^="fbimg:"],a[href^="fbimg:"]')||n.querySelector?.('img[src^="fbimg:"],a[href^="fbimg:"]')))hydrateImgs(n.parentNode||document)}).observe(document.documentElement,{childList:true,subtree:true});
+window.fbUse=fbUse;
 
 }
 </script>
