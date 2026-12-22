@@ -1091,13 +1091,14 @@ let DIMG={},DRES=null;
 const DAT_PROMPT=`Đây là ảnh chụp màn hình thiết bị DAT (giám sát học lái xe đường trường) ở Việt Nam. Ảnh có thể bị xoay 90 độ, chói nắng hoặc chụp nghiêng: hãy xoay trong đầu và đọc cẩn thận.
 Cần đọc: trong khung "Dữ liệu học viên", cột "ĐÃ HỌC" có quãng đường (km) và thời gian (giờ:phút). Khung "ĐÊM" có Giờ (giờ:phút). Khung "AT" có Giờ (giờ:phút, N/A là không có). Khung "PHIÊN HỌC HIỆN TẠI" có thời gian phiên đang chạy (hh:mm:ss, cạnh biểu tượng đồng hồ) và quãng đường phiên (km).
 Chỉ trả về JSON đúng mẫu, không giải thích. Km dùng dấu chấm thập phân. Ô nào không đọc được để null, không đoán:
-{"km":0,"gio":"hh:mm","demGio":"hh:mm","atGio":"hh:mm","phienGio":"hh:mm:ss","phienKm":0,"docRo":true,"ghiChu":""}
+{"km":0,"gio":"hh:mm","demGio":"hh:mm","atGio":"hh:mm","phienGio":"hh:mm:ss","phienKm":0,"dangChay":true,"docRo":true,"ghiChu":""}
+"dangChay" = true nếu khung ghi "PHIÊN HỌC HIỆN TẠI" (phiên đang chạy), false nếu ghi "PHIÊN HỌC KHÔNG DIỄN RA".
 "docRo" = false nếu ảnh mờ hoặc không chắc số nào; ghi số không chắc vào "ghiChu".`;
 /* Mốc đầu ngày = "Đã học" trừ phiên đang chạy (vì "Đã học" đã gồm phiên đang chạy). */
 function datCalc(s,e){
- const g=x=>p2m(x.gio),cm=p2m(s.phienGio)||0,ck=kn(s.phienKm)||0,sg=g(s),sat=p2m(s.atGio)||0;
- const b={km:kn(s.km)-ck,m:sg-cm,ni:p2m(s.demGio)||0,at:sat>=sg-1?sat-cm:sat};
- return{km:+(kn(e.km)-b.km).toFixed(1),m:g(e)-b.m,ni:(p2m(e.demGio)||0)-b.ni,at:(p2m(e.atGio)||0)-b.at,curS:ck>0||cm>0,curE:(kn(e.phienKm)||0)>0}
+ const run=x=>x.dangChay===true||(x.dangChay==null&&(kn(x.phienKm)||0)>0),g=x=>p2m(x.gio),cm=run(s)?p2m(s.phienGio)||0:0,ck=run(s)?kn(s.phienKm)||0:0,sg=g(s),sat=p2m(s.atGio)||0;
+ const z=v=>Math.max(0,v),b={km:+z(kn(s.km)-ck).toFixed(1),m:z(sg-cm),ni:p2m(s.demGio)||0,at:z(sat>=sg-1?sat-cm:sat)};
+ return{km:+z(kn(e.km)-b.km).toFixed(1),m:z(g(e)-b.m),ni:z((p2m(e.demGio)||0)-b.ni),at:z((p2m(e.atGio)||0)-b.at),b,curS:run(s),curE:run(e)}
 }
 async function datPick(k,file){
  if(!file)return;const blob=await shrink(file);DIMG[k]={blob,url:URL.createObjectURL(blob)};
@@ -1116,7 +1117,8 @@ async function datRead(){
   if(r.km<0||r.m<0){st.innerHTML='<span class="red">Số cuối ngày nhỏ hơn đầu ngày: kiểm tra lại hai ảnh có đúng thứ tự và cùng một học viên không.</span>';return}
   const set=(k,v)=>{if(frm.elements[k])frm.elements[k].value=v};
   if(frm.elements.kind.value==='dat'){set('datMin',r.m);set('datKm',r.km);set('datNight',r.ni);set('datAt',r.at)}
-  else{frm.elements.kind.value='road';set('km',r.km);set('night',r.ni);set('at',r.at);const st0=tm(frm.elements.start.value||'07:00'),en=st0+r.m+(+frm.elements.brk.value||0);set('end',`${pad(Math.floor(en/60)%24)}:${pad(en%60)}`)}
+  else{if(frm.elements.kind.value!=='road'){frm.elements.kind.value='road';frm.dispatchEvent(new Event('input'))}set('km',r.km);set('night',r.ni);set('at',r.at);const ctr=frm.elements.counter?.checked;const hhmm=v=>`${pad(Math.floor(v/60)%24)}:${pad(v%60)}`;
+   if(ctr){set('start',hhmm(r.b.m));set('brk',0);set('end',hhmm(r.b.m+r.m))}else{const st0=tm(frm.elements.start.value||'07:00'),en=st0+r.m+(+frm.elements.brk.value||0);set('end',hhmm(en))}}
   const bad=[R.s,R.e].filter(x=>x.docRo===false).map(x=>x.ghiChu).filter(Boolean);
   st.innerHTML=`<div class="dres"><div class="drg"><div><span>Quãng đường</span><b>${nf.format(r.km)} km</b></div><div><span>Thời gian</span><b>${hm(r.m)}</b></div><div><span>Giờ đêm</span><b>${hm(r.ni)}</b></div><div><span>Giờ AT</span><b>${hm(r.at)}</b></div></div></div>`+(bad.length||R.s.docRo===false||R.e.docRo===false?`<div class="note w">Ảnh chưa rõ, kiểm tra kỹ: ${esc(bad.join('; ')||'một số ô')}</div>`:'')+(r.curE?'<div class="note w">Ảnh cuối ngày chụp khi phiên vẫn đang chạy: chỉ tính đến lúc chụp.</div>':'')+'<div class="note">Đã điền vào phiên. Kiểm tra lại rồi bấm gửi.</div>';
   frm.dispatchEvent(new Event('input'));
