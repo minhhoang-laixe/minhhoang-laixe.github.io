@@ -6,7 +6,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function ns() { return get(/databases/$(database)/documents/nhansu/$(request.auth.uid)).data; }
     function hasNs() { return signedIn() && exists(/databases/$(database)/documents/nhansu/$(request.auth.uid)); }
-    function isOwner() { return signedIn() && request.auth.uid == '__OWNER_UID__'; }
+    function isOwner() { return signedIn() && request.auth.uid == 'KVIWJLfQvQaBpekFy8SzUUoq0nz2'; }
     function role() { return isOwner() ? 'chu' : (hasNs() ? ns().role : ''); }
     function isRole(list) { return role() == 'chu' || role() in list; }
     function anyRole() { return role() in ['chu', 'ql', 'kd', 'kt', 'dh', 'gv']; }
