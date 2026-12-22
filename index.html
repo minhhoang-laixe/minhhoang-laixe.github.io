@@ -2165,20 +2165,21 @@ async function restoreAll(obj,label){
  toast('Đã khôi phục xong')}
 async function seed(){location.hash='cai-dat'}
 /* ===== Đọc ảnh bằng Gemini (Firebase AI Logic) & lưu ảnh nén trong Firestore ===== */
-const AI_V='12.19.0',AI_MODELS=['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-2.5-flash'];let _AI=null;
+const AI_V='12.19.0',AI_MODELS=['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];let _AI=null;
 async function aiModel(name){
  if(!_AI){const A=await import(`https://www.gstatic.com/firebasejs/${AI_V}/firebase-app.js`),M=await import(`https://www.gstatic.com/firebasejs/${AI_V}/firebase-ai.js`);
   const app=A.getApps().find(a=>a.name==='ai')||A.initializeApp(FB_CFG,'ai');_AI={M,ai:M.getAI(app,{backend:new M.GoogleAIBackend()})}}
  return _AI.M.getGenerativeModel(_AI.ai,{model:name,generationConfig:{responseMimeType:'application/json',temperature:0}})}
 const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
 function aiErr(e){const m=String(e?.message||e||'');const x=new Error(m);console.warn('AI',m);
- if(/429|quota|exhausted|rate/i.test(m)){x.code='rate_limited';return x}
+ const det=(m.match(/\[(\d{3})[^\]]*\][^.]*\.?(.{0,160})/)||[])[0]||m.slice(-200);
+ if(/\b429\b|quota|RESOURCE_EXHAUSTED|rate.?limit/i.test(m)){x.code='not_granted';x.msg=(/limit:\s*0\b/.test(m)?'Mẫu Gemini này không có lượt miễn phí. ':'Hết lượt đọc miễn phí, thử lại sau ít phút. ')+'Chi tiết: '+det;return x}
  x.code='not_granted';
- x.msg=/app.?check/i.test(m)?'Firebase đang chặn đọc ảnh (App Check). Vào AI Logic → tắt bắt buộc App Check.':/not.?enabled|has not been used|disabled|API_KEY|firebasevertexai|generativelanguage/i.test(m)?'Chưa bật Firebase AI Logic (Gemini Developer API) trong Firebase.':/fetch|network|import/i.test(m)?'Mất mạng, không gọi được máy đọc ảnh.':'';
- if(!x.msg)x.code='';return x}
+ x.msg=/app.?check/i.test(m)?'Firebase đang chặn đọc ảnh (App Check). Vào AI Logic → tắt bắt buộc App Check.':/not.?enabled|has not been used|disabled|API_KEY|firebasevertexai|generativelanguage/i.test(m)?'Chưa bật Firebase AI Logic (Gemini Developer API) trong Firebase.':/Failed to fetch|NetworkError|dynamically imported/i.test(m)?'Mất mạng, không gọi được máy đọc ảnh.':'';
+ if(!x.msg)x.msg='Không đọc được ảnh. Chi tiết: '+det;return x}
 async function aiJson(prompt,images){const parts=[prompt];for(const b of images||[])parts.push({inlineData:{data:await blobB64(b),mimeType:b.type||'image/jpeg'}});
  let err;for(const m of AI_MODELS){try{const r=await(await aiModel(m)).generateContent(parts);const t=r.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,'');return JSON.parse(t)}
-  catch(e){err=e;if(!/not.?found|404|not supported|unsupported|billing|invalid model/i.test(String(e?.message)))break}}
+  catch(e){err=e;console.warn('AI '+m,e?.message);if(/Failed to fetch|NetworkError|dynamically imported|app.?check/i.test(String(e?.message)))break}}
  throw aiErr(err)}
 async function smallJpeg(blob,max=1280,q=.6){try{const bm=await createImageBitmap(blob);const k=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
  let b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(b&&b.size>600000)b=await new Promise(r=>c.toBlob(r,'image/jpeg',.4));return b||blob}catch{return blob}}
