@@ -66,6 +66,9 @@ service cloud.firestore {
                     && request.resource.data.teacherId == myTeacher() && request.resource.data.status in ['cho', 'huy'];
     }
 
+    // Số CCCD học viên: chỉ Chủ, Quản lý, Kinh doanh
+    match /hvrieng/{id} { allow read, write: if isRole(['ql', 'kd']); }
+
     // Riêng Chủ
     match /taisan/{id} { allow read, write: if role() == 'chu'; }
     match /datanh/{id} { allow read, write: if role() == 'chu'; }
