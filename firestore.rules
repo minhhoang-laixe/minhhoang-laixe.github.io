@@ -69,6 +69,10 @@ service cloud.firestore {
     // Số CCCD học viên: chỉ Chủ, Quản lý, Kinh doanh
     match /hvrieng/{id} { allow read, write: if isRole(['ql', 'kd']); }
 
+    // Km xe đầu ngày & bảo dưỡng: giáo viên ghi cho mình, Điều hành/Quản lý ghi mọi xe
+    match /xekm/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']) || (role() == 'gv' && request.resource.data.teacherId == myTeacher()); }
+    match /baoduong/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'dh']) || (role() == 'gv' && request.resource.data.teacherId == myTeacher()); }
+
     // Riêng Chủ
     match /taisan/{id} { allow read, write: if role() == 'chu'; }
     match /datanh/{id} { allow read, write: if role() == 'chu'; }

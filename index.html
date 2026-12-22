@@ -223,6 +223,7 @@ dialog.wide{width:min(980px,96vw)}dialog::backdrop{background:#0a1220a6}
 .dup{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.dup label.btn{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .dprev img{display:block;max-width:100%;max-height:300px;border-radius:10px;border:1px solid var(--line);margin:0 0 12px}
 .dcmp{width:100%;font-size:13px;margin:6px 0 8px}.dcmp td,.dcmp th{padding:5px 6px;border-bottom:1px solid var(--line)}
+.phd+.txe{margin-top:-40px}.txe .panel{margin-bottom:14px}
 .ccb{display:flex;flex-direction:column;gap:12px}
 .ccr{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:12px;align-items:center}
 .ccn{display:flex;flex-direction:column;min-width:0}.ccn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -320,8 +321,8 @@ const GRANT={
 const ROLE_NOTE={chu:'Toàn quyền. Người duy nhất duyệt chi và xem lợi nhuận.',ql:'Điều phối chung, xem sổ tiền nhưng không duyệt chi, không thấy lợi nhuận.',kd:'Chăm khách, đăng ký học viên, đặt ca theo luật, lập phiếu thu. Chỉ thấy khách và phiếu của mình.',kt:'Giữ sổ: xác nhận tiền đã vào/ra, công nợ, lương.',dh:'Xếp lịch làm việc, phát hành ca, xác nhận phiên học, xe, đề nghị chi vận hành.',gv:'Chỉ thấy lịch của mình; dạy xong nhập phiên thực tế liên kết với ca.'};
 
 /* ================= dữ liệu ================= */
-const COLS=['gv','xe','hv','lich','nghi','phien','thuchi','khach','ctv','taisan','congtay','tamung','hvrieng'];
-const S={gv:new Map,xe:new Map,hv:new Map,lich:new Map,nghi:new Map,phien:new Map,thuchi:new Map,khach:new Map,ctv:new Map,taisan:new Map,congtay:new Map,tamung:new Map,hvrieng:new Map,ns:new Map,yc:new Map,cfg:null};
+const COLS=['gv','xe','hv','lich','nghi','phien','thuchi','khach','ctv','taisan','congtay','tamung','hvrieng','xekm','baoduong'];
+const S={gv:new Map,xe:new Map,hv:new Map,lich:new Map,nghi:new Map,phien:new Map,thuchi:new Map,khach:new Map,ctv:new Map,taisan:new Map,congtay:new Map,tamung:new Map,hvrieng:new Map,xekm:new Map,baoduong:new Map,ns:new Map,yc:new Map,cfg:null};
 let db=null,usr=null,mode='loading';const ready=new Set;
 const ME={id:null,owner:false,name:''};let VIEWAS='';
 const DEMO={u_owner:'Chủ trung tâm (bạn)',u_ql:'Phan Hữu Lộc',u_kd1:'Ngô Thu Trang',u_kd2:'Vũ Đức Anh',u_kt:'Lý Thanh Hương',u_dh:'Đinh Công Minh'};
@@ -551,9 +552,9 @@ fill(){
  if(cn.dat)todo.push(['r',`${cn.dat} ca đã qua chưa nhập phiên`,'Nhắc giáo viên nhập, hoặc ghi học viên không đến',`<button class="btn s" data-act="go" data-h="dat-lich">Xem</button>`]);
  const fz=L('lich').filter(l=>l.noshow&&+l.noshow.fine>0&&!l.noshow.paid&&l.status!=='x');if(fz.length&&canAny('lich.nhap','thu.lap'))todo.push(['',`${fz.length} học viên chưa đóng phạt không đến`,mshort(sum(fz,l=>l.noshow.fine))+' đồng · không đặt được ca mới',`<button class="btn s" data-act="go" data-h="dat-lich">Xem</button>`]);
  const cl2=lt.filter(l=>clashL(l,l.id).length);if(cl2.length&&can('lich.nhap'))todo.push(['r',`${cl2.length} ca hôm nay bị trùng lịch`,'Giáo viên, xe hoặc học viên trùng giờ',`<button class="btn s" data-act="go" data-h="lich">Xem</button>`]);
- if(can('gvxe'))for(const x of L('xe')){if(x.status==='off')continue;const left=(+x.nextKm||0)-(+x.odo||0);
+ if(can('gvxe'))for(const x of L('xe')){if(x.status==='off')continue;const left=bdLeft(x)??0;
   if(x.status==='maint')todo.push(['',`Xe ${x.plate} đang bảo dưỡng`,'Không xếp lịch cho xe này','']);
-  else if(x.nextKm&&left<=500)todo.push([left<=0?'r':'',`Xe ${x.plate} ${left<=0?'quá hạn':'sắp đến hạn'} bảo dưỡng`,`${left<0?'Quá':'Còn'} ${nf.format(Math.abs(left))} km`,`<button class="btn s" data-act="editXe" data-id="${esc(x.id)}">Cập nhật</button>`])}
+  else if(nextOf(x)&&left<=500)todo.push([left<=0?'r':'',`Xe ${x.plate} ${left<=0?'quá hạn':'sắp đến hạn'} bảo dưỡng`,`${left<0?'Quá':'Còn'} ${nf.format(Math.abs(left))} km`,`<button class="btn s" data-act="editXe" data-id="${esc(x.id)}">Cập nhật</button>`])}
  if(can('hv.daotao'))for(const h of hvs)if(h.status==='study'&&progress(h).done)todo.push(['g',`${h.name} đủ điều kiện thi`,'Đủ giờ, km, đêm, AT, lý thuyết, cabin',`<button class="btn s" data-act="toExam" data-id="${esc(h.id)}">Chuyển</button>`]);
  $('#todo').innerHTML=todo.length?todo.slice(0,9).map(([c,a,b,btn])=>`<li><span class="dot ${c}"></span><div class="t">${esc(a)}<small>${esc(b)}</small></div>${btn}</li>`).join(''):`<li><span class="dot g"></span><div class="t">Mọi thứ đều ổn<small>Không có việc tồn đọng</small></div></li>`;
  const by={};for(const p of mOk)by[p.teacherId]=(by[p.teacherId]||0)+dur(p);
@@ -771,7 +772,7 @@ function leaveTable(list,acts){
 }
 
 /* ---------- Lịch dạy của tôi: bảng tuần / tháng ---------- */
-V['lich-cua-toi']={shell:()=>H('Lịch dạy của tôi','<button class="btn" data-act="lvReg">Đăng ký nghỉ</button><button class="btn" data-act="lvPhep">Xin nghỉ phép</button><button class="btn p" data-act="newMine">+ Phiên lẻ</button>',`Giáo viên: <b id="tname"></b> · dạy xong ca nào, bấm vào ca đó để nhập phiên.`)+`<div class="kpis" id="tk"></div>
+V['lich-cua-toi']={shell:()=>H('Lịch dạy của tôi','<button class="btn" data-act="lvReg">Đăng ký nghỉ</button><button class="btn" data-act="lvPhep">Xin nghỉ phép</button><button class="btn p" data-act="newMine">+ Phiên lẻ</button>',`Giáo viên: <b id="tname"></b> · dạy xong ca nào, bấm vào ca đó để nhập phiên.`)+`<div id="txe" class="txe"></div><div class="kpis" id="tk"></div>
 <section class="panel"><h2>Lịch làm việc <span class="r"><span class="seg" id="tv"></span><button class="btn s" data-act="tp" aria-label="Trước">‹</button><button class="btn s" data-act="tt0">Hôm nay</button><button class="btn s" data-act="tn" aria-label="Sau">›</button></span></h2><div id="tcal"></div>
 <div class="legend"><span><i class="lg bk"></i>Đã xếp học viên</span><span><i class="lg open"></i>Ca mở</span><span><i class="lg todo"></i>Cần nhập phiên</span><span><i class="lg pend"></i>Chờ duyệt</span><span><i class="lg ok"></i>Đã duyệt</span><span><i class="lg off"></i>Ngày nghỉ</span></div></section>
 <section class="panel"><h2>Cần nhập phiên</h2><div id="tneed"></div></section><section class="panel"><h2>Nghỉ làm</h2><div id="tlv"></div></section>
@@ -782,7 +783,7 @@ fill(){
  const ls=L('lich').filter(l=>l.teacherId===t&&l.status!=='x');
  const need=ls.filter(l=>{const s=lstate(l);return l.studentId&&(s==='todo'||(s==='booked'&&started(l)))}).sort((a,b)=>a.date.localeCompare(b.date)||tm(a.start)-tm(b.start));
  const drafts=mine.filter(p=>p.status==='plan'),nm_=nextRegMonth(),qn=leaveQuota(t,nm_),qc=leaveQuota(t,m);
- const tay=sum(ctOf(m,t),ctMin);$('#tk').innerHTML=kpis([['hero','Giờ công tháng này',hh(sum(ok,dur)+tay)+' g',`${ok.length} phiên đã xác nhận${tay?' + '+hh(tay)+' g chấm tay':''}`],[need.length?'r':'','Ca cần nhập phiên',need.length,drafts.length?`${drafts.length} phiên nháp chưa gửi`:''],['','Ca hôm nay',ls.filter(l=>l.date===T).length,`${mine.filter(p=>p.status==='pend').length} phiên chờ duyệt`],['','Nghỉ '+fm(nm_).toLowerCase(),`${qn.used}/${LV.gv}`,T<=dkLast(nm_)?`hạn đăng ký ${fd(dkLast(nm_))}`:'đã khoá đăng ký'],[qc.phep?'':'g','Phép tháng này',`${1-qc.phep}/1`,qc.phep?'đã dùng':'còn 1 ngày, báo trước 1 ngày']]);
+ const tay=sum(ctOf(m,t),ctMin);$('#txe').innerHTML=xeTodayHtml();$('#tk').innerHTML=kpis([['hero','Giờ công tháng này',hh(sum(ok,dur)+tay)+' g',`${ok.length} phiên đã xác nhận${tay?' + '+hh(tay)+' g chấm tay':''}`],[need.length?'r':'','Ca cần nhập phiên',need.length,drafts.length?`${drafts.length} phiên nháp chưa gửi`:''],['','Ca hôm nay',ls.filter(l=>l.date===T).length,`${mine.filter(p=>p.status==='pend').length} phiên chờ duyệt`],['','Nghỉ '+fm(nm_).toLowerCase(),`${qn.used}/${LV.gv}`,T<=dkLast(nm_)?`hạn đăng ký ${fd(dkLast(nm_))}`:'đã khoá đăng ký'],[qc.phep?'':'g','Phép tháng này',`${1-qc.phep}/1`,qc.phep?'đã dùng':'còn 1 ngày, báo trước 1 ngày']]);
  $('#tv').innerHTML=[['w','Tuần'],['m','Tháng']].map(([k,x])=>`<button class="${U.tview===k?'on':''}" data-act="tview" data-k="${k}">${x}</button>`).join('');
  $('#tcal').innerHTML=U.tview==='m'?tMonth(t,ls):tWeek(t,ls);
  $('#tneed').innerHTML=(need.length?lichTable(need,true):'<p class="muted">Không còn ca nào chưa nhập.</p>')+(drafts.length?`<h3 style="font-size:15px;margin:14px 0 6px">Phiên nháp chưa gửi</h3>`+sessTable(drafts,true):'');
@@ -865,12 +866,12 @@ fill(){const m=MONTH(),ph=L('phien');const list=L('gv').sort((a,b)=>String(a.cod
  $('#gl').innerHTML=list.length?list.map(g=>{const mine=ph.filter(p=>p.teacherId===g.id&&p.status==='ok'&&p.date.startsWith(m));const acc=[...S.ns.entries()].find(([,v])=>v.teacherId===g.id);
   return`<div class="card" data-act="editG" data-id="${esc(g.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(g.name)}</h3>${tag(g.status==='active'?'ok':'g',GVST[g.status]||'')}</div><div class="m">${esc(g.code)}${g.phone?' · '+esc(g.phone):''}${g.mau?' · mẫu':''}</div>
   <div class="st"><span><b>${L('hv').filter(h=>h.teacherId===g.id&&h.status==='study').length}</b>học viên</span><span><b>${hh(sum(mine,dur))} g</b>tháng này</span><span><b>${mine.length}</b>phiên</span></div><div class="m" style="margin-top:8px">${acc?'Tài khoản: '+esc(who(acc[0])):'Chưa liên kết tài khoản đăng nhập'}</div></div>`}).join(''):`<p class="empty">Chưa có giáo viên nào.</p>`}};
-V.xe={shell:()=>H('Xe tập lái','<button class="btn p" data-act="newX">+ Xe</button>')+`<div class="grid" id="xl"></div>`,
+V.xe={shell:()=>H('Xe tập lái','<button class="btn" data-act="kmIn">Nhập km</button><button class="btn" data-act="bdIn">Báo bảo dưỡng</button><button class="btn p" data-act="newX">+ Xe</button>')+`<div class="grid" id="xl"></div>`,
 fill(){const m=MONTH(),ph=L('phien');const list=L('xe').sort((a,b)=>String(a.code).localeCompare(String(b.code)));
- $('#xl').innerHTML=list.length?list.map(x=>{const mine=ph.filter(p=>p.vehicleId===x.id&&p.status==='ok'&&p.date.startsWith(m));const left=(+x.nextKm||0)-(+x.odo||0);const iv=+x.interval||5000;const pct=x.nextKm?Math.max(0,Math.min(100,100-left/iv*100)):0;
+ $('#xl').innerHTML=list.length?list.map(x=>{const mine=ph.filter(p=>p.vehicleId===x.id&&p.status==='ok'&&p.date.startsWith(m));const nx=nextOf(x),left=nx?nx-odoOf(x):0;const iv=+x.interval||5000;const pct=nx?Math.max(0,Math.min(100,100-left/iv*100)):0;const lk=lastKm(x);
   return`<div class="card" data-act="editXe" data-id="${esc(x.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.plate)}</h3>${tag(x.status==='ready'?'ok':x.status==='maint'?'pend':'g',XEST[x.status]||'')}</div><div class="m">${esc(x.code)} · ${esc(x.model||'')} · ${GEAR[x.gear]||''}${x.mau?' · mẫu':''}</div>
-  <div class="st"><span><b>${nf.format(+x.odo||0)}</b>km đồng hồ</span><span><b>${hh(sum(mine,dur))} g</b>tháng này</span></div>
-  ${x.nextKm?`<div style="margin-top:10px;font-size:13px" class="${left<=0?'red':left<=500?'':'muted'}">Bảo dưỡng: ${left<=0?'quá '+nf.format(-left)+' km':'còn '+nf.format(left)+' km'}</div><div class="prog" style="margin-top:4px"><i style="width:${pct}%;background:${left<=500?'var(--red)':'var(--navy)'}"></i></div>`:''}</div>`}).join(''):`<p class="empty">Chưa có xe nào.</p>`}};
+  <div class="st"><span><b>${nf.format(odoOf(x))}</b>km đồng hồ${lk?` · ${fd(lk.date)}`:''}</span><span><b>${hh(sum(mine,dur))} g</b>tháng này</span></div>
+  ${nx?`<div style="margin-top:10px;font-size:13px" class="${left<=0?'red':left<=500?'':'muted'}">Bảo dưỡng: ${left<=0?'quá '+nf.format(-left)+' km':'còn '+nf.format(left)+' km'} · mốc ${nf.format(nx)} km</div><div class="prog" style="margin-top:4px"><i style="width:${pct}%;background:${left<=500?'var(--red)':'var(--navy)'}"></i></div>`:'<div class="m" style="margin-top:10px">Chưa đặt mốc bảo dưỡng</div>'}</div>`}).join(''):`<p class="empty">Chưa có xe nào.</p>`}};
 
 /* ---------- Chấm công ---------- */
 /* ---------- Nhân viên văn phòng (để đăng ký nghỉ) ---------- */
@@ -1124,6 +1125,59 @@ function fuelRows(m){
  return L('xe').map(c=>{const ls=fu.filter(x=>x.vehicleId===c.id),lit=sum(ls,x=>+x.lit||0),tien=sum(ls,x=>+x.amount||0);
   const km=sum(L('phien').filter(p=>p.vehicleId===c.id&&p.status==='ok'&&p.date.startsWith(m)),p=>(p.stage==='road'?+p.km||0:0)+(p.dat?+p.datKm||0:0));
   return{c,n:ls.length,lit,tien,km,l100:lit&&km?lit/km*100:null}}).filter(r=>r.n)}
+
+/* ---------- Km xe đầu ngày & bảo dưỡng ---------- */
+const BDI=['Thay dầu máy','Lọc dầu','Lọc gió','Má phanh','Lốp','Ắc quy','Nước làm mát','Dầu hộp số','Bugi','Khác'];
+const kmList=vid=>L('xekm').filter(r=>r.vehicleId===vid).sort((a,b)=>(b.date+(b.at||0)).localeCompare(a.date+(a.at||0))||(b.km-a.km));
+const bdList=vid=>L('baoduong').filter(r=>r.vehicleId===vid&&r.status!=='huy').sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km);
+function odoOf(x){const k=kmList(x.id)[0],b=bdList(x.id)[0];return Math.max(+x.odo||0,k?+k.km:0,b?+b.km:0)}
+function lastKm(x){const k=kmList(x.id)[0];return k?{km:+k.km,date:k.date,by:k.teacherId}:null}
+function nextOf(x){const b=bdList(x.id)[0],iv=+x.interval||5000;if(b&&(!x.lastService||b.date>=x.lastService))return(+b.km||0)+iv;return+x.nextKm||0}
+function bdLeft(x){const n=nextOf(x);return n?n-odoOf(x):null}
+const myCarsToday=()=>{const t=myTeacher(),d=TODAY();const ids=[...new Set(L('lich').filter(l=>l.teacherId===t&&l.date===d&&l.status!=='x'&&l.vehicleId).map(l=>l.vehicleId))];
+ const fav=L('xe').filter(x=>x.teacherId===t).map(x=>x.id);return[...new Set([...ids,...fav])].map(id=>S.xe.get(id)).filter(Boolean)};
+function xeTodayHtml(){
+ const cars=myCarsToday(),T=TODAY();
+ const row=x=>{const k=kmList(x.id).find(r=>r.date===T),left=bdLeft(x);
+  return`<div class="srow" style="align-items:flex-start"><span><b>${esc(x.plate)}</b> <span class="muted sm">${esc(x.model||'')}</span><br><span class="sm ${k?'okc':'red'}">${k?`Đã nhập km hôm nay: ${nf.format(k.km)}`:'Chưa nhập km đầu ngày'}</span>${left!=null?`<br><span class="sm ${left<=0?'red':left<=500?'':'muted'}">Bảo dưỡng: ${left<=0?'quá '+nf.format(-left)+' km':'còn '+nf.format(left)+' km'}</span>`:''}</span>
+  <span class="acts">${B('kmIn',k?'Sửa km':'Nhập km',x.id,k?'':'p')}${B('bdIn','Báo bảo dưỡng',x.id,left!=null&&left<=500?'n':'')}</span></div>`};
+ return`<section class="panel"><h2>Xe hôm nay <span class="r">${B('kmIn','+ Nhập km xe khác','')}</span></h2>${cars.length?cars.map(row).join(''):'<p class="muted">Hôm nay chưa có ca nào được xếp xe. Bấm “Nhập km xe khác” nếu bạn dùng xe.</p>'}</section>`;
+}
+function formKm(vid){
+ const t=myTeacher()||'',T=TODAY(),ex=vid&&kmList(vid).find(r=>r.date===T&&(r.teacherId===t||!t));
+ openForm({title:'Km xe đầu ngày',saveLabel:'Lưu',val:{vehicleId:vid||'',date:T,km:ex?ex.km:'',...(ex||{})},
+  fields:[{k:'vehicleId',l:'Xe',t:'sel',o:[['','— Chọn xe —'],...L('xe').filter(x=>x.status!=='off').map(x=>[x.id,x.plate+(x.model?' · '+x.model:'')])],r:1,w:1},{k:'date',l:'Ngày',t:'date',r:1},{k:'km',l:'Số km trên đồng hồ xe',t:'number',r:1}],
+  extra:'<p class="muted sm" style="margin:10px 0 0">Nhập số km trên đồng hồ xe lúc nhận xe đầu ngày. App dùng số này để nhắc lịch bảo dưỡng.</p>',
+  onInput(o){const x=S.xe.get(o.vehicleId);if(!x)return'';const prev=kmList(x.id).filter(r=>r.id!==ex?.id&&r.date<=o.date)[0],base=prev?+prev.km:+x.odo||0,k=+o.km;
+   let h=`<div class="note">Lần nhập trước: <b>${nf.format(base)} km</b>${prev?` (${fd(prev.date)} · ${esc(nm('gv',prev.teacherId))})`:''}.</div>`;
+   if(o.km!==''&&k<base)h+=`<div class="note x">Số km nhỏ hơn lần nhập trước ${nf.format(base-k)} km. Kiểm tra lại đồng hồ.</div>`;
+   else if(o.km!==''&&k-base>1500)h+=`<div class="note w">Tăng ${nf.format(k-base)} km so với lần trước, kiểm tra lại cho chắc.</div>`;
+   const left=nextOf(x)?nextOf(x)-Math.max(k||0,odoOf(x)):null;if(left!=null&&left<=500)h+=`<div class="note ${left<=0?'x':'w'}">Xe ${left<=0?'đã quá hạn bảo dưỡng '+nf.format(-left)+' km':'còn '+nf.format(left)+' km đến hạn bảo dưỡng'}.</div>`;return h},
+  async onSave(o){const x=S.xe.get(o.vehicleId);if(!x)return'Chọn xe.';const k=+o.km;if(!(k>0))return'Nhập số km.';
+   const prev=kmList(x.id).filter(r=>r.id!==ex?.id&&r.date<=o.date)[0];if(prev&&k<+prev.km&&!can('gvxe'))return`Số km không được nhỏ hơn lần nhập trước (${nf.format(prev.km)} km).`;
+   await save('xekm',ex?.id||uid('km'),{vehicleId:x.id,teacherId:t||ex?.teacherId||'',date:o.date,km:k,by:meId(),at:Date.now()});
+   const left=nextOf(x)?nextOf(x)-k:null;toast(left!=null&&left<=500?`Đã lưu. Xe ${left<=0?'quá hạn':'sắp đến hạn'} bảo dưỡng, báo Điều hành.`:'Đã lưu km xe')}});
+}
+function formBd(vid,r={}){
+ const t=myTeacher()||'',isNew=!r.id,x0=S.xe.get(vid||r.vehicleId);
+ const v={vehicleId:vid||r.vehicleId||'',date:TODAY(),km:x0?odoOf(x0):'',...r};for(const i of BDI)v['i_'+i]=(r.items||[]).includes(i);
+ openForm({title:isNew?'Báo bảo dưỡng xe':'Bảo dưỡng '+fd(r.date),saveLabel:isNew?'Lưu bảo dưỡng':'Lưu',val:v,
+  fields:[{k:'vehicleId',l:'Xe',t:'sel',o:[['','— Chọn xe —'],...L('xe').map(x=>[x.id,x.plate+(x.model?' · '+x.model:'')])],r:1,w:1},{k:'date',l:'Ngày bảo dưỡng',t:'date',r:1},{k:'km',l:'Km lúc bảo dưỡng',t:'number',r:1},
+   {h:'Hạng mục đã làm'},...BDI.map(i=>({k:'i_'+i,l:i,t:'chk'})),{k:'note',l:'Ghi chú (gara, phụ tùng…)',t:'area',w:1},{k:'cost',l:'Chi phí (đ)',t:'number'},
+   ...(isNew&&t?[{k:'tu',l:'Đã trả bằng tiền tạm ứng: gửi báo cáo chi cho Kế toán',t:'chk',w:1}]:[])],
+  extra:`<p class="muted sm" style="margin:10px 0 0">Lưu xong, app đặt mốc bảo dưỡng tiếp theo = km lúc bảo dưỡng + ${nf.format(+(x0?.interval)||5000)} km (chu kỳ của xe).</p>`,
+  onInput(o){const x=S.xe.get(o.vehicleId);if(!x)return'';return`<div class="note">Lần tới: khoảng <b>${nf.format((+o.km||0)+(+x.interval||5000))} km</b>.</div>`+(o.tu&&!(+o.cost>0)?'<div class="note w">Nhập chi phí để gửi báo cáo chi.</div>':'')},
+  onDel:!isNew&&(can('gvxe')||r.by===meId())?async()=>{await save('baoduong',r.id,{...r,status:'huy'});toast('Đã huỷ bản ghi bảo dưỡng')}:null,
+  async onSave(o){const x=S.xe.get(o.vehicleId);if(!x)return'Chọn xe.';const items=BDI.filter(i=>o['i_'+i]);if(!items.length&&!o.note)return'Tích hạng mục đã làm hoặc ghi chú.';if(o.tu&&!(+o.cost>0))return'Nhập chi phí để gửi báo cáo chi.';
+   const id=r.id||uid('bd');let tuId=r.tuId||'';
+   if(isNew&&o.tu){tuId=uid('tc');await save('tamung',tuId,{kind:'chi',teacherId:t,date:o.date,cat:items.some(i=>/Má phanh|Lốp|Ắc quy|Khác/.test(i))?'Sửa chữa xe':'Bảo dưỡng – thay dầu',amount:+o.cost,vehicleId:x.id,desc:`Bảo dưỡng ${x.plate}: ${items.join(', ')}${o.note?' · '+o.note:''}`,inv:'giay',invNo:'',status:'cho',by:meId(),at:Date.now(),log:log({},'Báo cáo chi từ bảo dưỡng')})}
+   await save('baoduong',id,{vehicleId:x.id,teacherId:r.teacherId||t,date:o.date,km:+o.km||0,items,note:o.note||'',cost:+o.cost||0,tuId,status:'ok',by:r.by||meId(),at:r.at||Date.now()});
+   if(+o.km>0)await save('xekm',r.kmId||('km_'+id),{vehicleId:x.id,teacherId:r.teacherId||t,date:o.date,km:+o.km,by:meId(),at:Date.now(),src:'bd'});
+   toast(`Đã lưu bảo dưỡng. Mốc tiếp theo ${nf.format((+o.km||0)+(+x.interval||5000))} km${tuId?' · đã gửi báo cáo chi':''}`)}});
+}
+function xeHist(x){const ks=kmList(x.id).slice(0,6),bs=bdList(x.id).slice(0,8);
+ return`<div style="margin-top:14px"><h3 style="font-size:15px;margin:0 0 6px">Lịch sử bảo dưỡng</h3>${bs.length?bs.map(b=>`<div class="srow"><span><b>${fd(b.date)}</b> · ${nf.format(b.km)} km · ${esc(b.items.join(', '))}${b.note?' · '+esc(b.note):''}<br><span class="muted sm">${esc(nm('gv',b.teacherId)||who(b.by))}${b.cost?' · '+money(b.cost):''}</span></span>${B('bdEdit','Xem',b.id)}</div>`).join(''):'<p class="muted sm">Chưa có.</p>'}
+ <h3 style="font-size:15px;margin:12px 0 6px">Km giáo viên nhập gần đây</h3>${ks.length?ks.map(k=>`<div class="srow"><span>${fd(k.date)} · <b>${nf.format(k.km)} km</b></span><span class="muted sm">${esc(nm('gv',k.teacherId)||who(k.by))}</span></div>`).join(''):'<p class="muted sm">Chưa có.</p>'}</div>`}
 
 /* ---------- Kinh doanh: khách tiềm năng ---------- */
 V.khach={shell:()=>H('Khách tiềm năng','<button class="btn p" data-act="newK">+ Khách mới</button>',can('kd.all')?'Bạn thấy khách của mọi nhân viên kinh doanh.':'Bạn thấy khách do mình phụ trách và khách chưa có người nhận.')+`
@@ -1689,10 +1743,10 @@ function openH(id){
 function formG(g={}){const isNew=!g.id;openForm({title:isNew?'Thêm giáo viên':'Sửa giáo viên',val:{status:'active',code:isNew?'GV'+String(S.gv.size+1).padStart(3,'0'):'',...g},fields:[{k:'name',l:'Họ tên',r:1,w:1},{k:'code',l:'Mã',r:1},{k:'phone',l:'Điện thoại',t:'tel'},{k:'license',l:'Hạng được dạy',ph:'VD: B, C1'},{k:'status',l:'Trạng thái',t:'sel',o:Object.entries(GVST)},{k:'note',l:'Ghi chú',t:'area',w:1}],
  async onSave(o){await save('gv',g.id||uid('g'),{...g,...o});toast('Đã lưu giáo viên')},
  onDel:g.id?async()=>{if(L('phien').some(p=>p.teacherId===g.id)){toast('Giáo viên đã có phiên học, hãy chuyển sang “Đã nghỉ”');return}await delWithUndo('gv',g.id,'giáo viên')}:null})}
-function formX(x={}){const isNew=!x.id;openForm({title:isNew?'Thêm xe':'Xe '+x.plate,val:{status:'ready',gear:'manual',interval:5000,code:isNew?'XE'+pad(S.xe.size+1):'',...x},fields:[{k:'plate',l:'Biển số',r:1},{k:'code',l:'Mã xe',r:1},{k:'model',l:'Loại xe',ph:'VD: Vios 2022'},{k:'gear',l:'Hộp số',t:'sel',o:Object.entries(GEAR)},{k:'status',l:'Trạng thái',t:'sel',o:Object.entries(XEST)},{k:'odo',l:'Km đồng hồ hiện tại',t:'number'},{k:'nextKm',l:'Mốc km bảo dưỡng tiếp theo',t:'number'},{k:'interval',l:'Chu kỳ bảo dưỡng (km)',t:'number'},{k:'note',l:'Ghi chú',t:'area',w:1}],
+function formX(x={}){const isNew=!x.id;openForm({title:isNew?'Thêm xe':'Xe '+x.plate,val:{status:'ready',gear:'manual',interval:5000,code:isNew?'XE'+pad(S.xe.size+1):'',...x,...(isNew?{}:{odo:odoOf(x),nextKm:nextOf(x)||''})},extra:isNew?'':xeHist(x),fields:[{k:'plate',l:'Biển số',r:1},{k:'code',l:'Mã xe',r:1},{k:'model',l:'Loại xe',ph:'VD: Vios 2022'},{k:'gear',l:'Hộp số',t:'sel',o:Object.entries(GEAR)},{k:'status',l:'Trạng thái',t:'sel',o:Object.entries(XEST)},{k:'odo',l:'Km đồng hồ hiện tại',t:'number'},{k:'nextKm',l:'Mốc km bảo dưỡng tiếp theo',t:'number'},{k:'interval',l:'Chu kỳ bảo dưỡng (km)',t:'number'},{k:'teacherId',l:'Giáo viên phụ trách xe',t:'sel',o:optsKeep('gv','name',x.teacherId,'— Không —')},{k:'note',l:'Ghi chú',t:'area',w:1}],
  onInput:o=>o.nextKm&&o.odo!==''?`<div class="note">${(+o.nextKm||0)-(+o.odo||0)<0?'Quá':'Còn'} ${nf.format(Math.abs((+o.nextKm||0)-(+o.odo||0)))} km đến lần bảo dưỡng.</div>`:'',
  buttons:x.id?`<button class="btn n" data-v="serviced">Vừa bảo dưỡng xong</button>`:'',
- async onSave(o,sub){if(sub==='serviced'){o.nextKm=(+o.odo||0)+(+o.interval||5000);o.status='ready';o.lastService=TODAY()}await save('xe',x.id||uid('x'),{...x,...o});toast(sub==='serviced'?`Đã đặt mốc bảo dưỡng ${nf.format(o.nextKm)} km`:'Đã lưu xe')},
+ async onSave(o,sub){if(sub==='serviced'){o.nextKm=(+o.odo||0)+(+o.interval||5000);o.status='ready';o.lastService=TODAY()}else if(!isNew&&+o.nextKm!==nextOf(x))o.lastService=TODAY();await save('xe',x.id||uid('x'),{...x,...o});toast(sub==='serviced'?`Đã đặt mốc bảo dưỡng ${nf.format(o.nextKm)} km`:'Đã lưu xe')},
  onDel:x.id?async()=>{if(L('phien').some(p=>p.vehicleId===x.id)){toast('Xe đã có phiên học, hãy chuyển sang “Ngưng dùng”');return}await delWithUndo('xe',x.id,'xe')}:null})}
 function formC(c={}){openForm({title:c.id?'Sửa cộng tác viên':'Thêm cộng tác viên',val:{kind:'ctv',...c},fields:[{k:'name',l:'Họ tên',r:1,w:1},{k:'phone',l:'Điện thoại',t:'tel'},{k:'kind',l:'Loại',t:'sel',o:Object.entries(CTVK)},{k:'rate',l:'Hoa hồng mặc định mỗi hồ sơ (đ)',t:'number'},{k:'bank',l:'Tài khoản nhận tiền',ph:'Ngân hàng – số TK'},{k:'note',l:'Ghi chú',t:'area',w:1}],
  async onSave(o){await save('ctv',c.id||uid('c'),{...c,...o});toast('Đã lưu')},onDel:c.id?async()=>{if(L('hv').some(h=>h.ctvId===c.id)){toast('CTV đã có hồ sơ, không xoá được');return}await delWithUndo('ctv',c.id,'cộng tác viên')}:null})}
@@ -1746,7 +1800,7 @@ async function copy(text,msg){try{await navigator.clipboard.writeText(text);toas
 
 /* ================= dữ liệu mẫu ================= */
 function sample(){
- const out={gv:[],xe:[],hv:[],lich:[],nghi:[],phien:[],thuchi:[],khach:[],ctv:[],taisan:[],congtay:[],tamung:[],hvrieng:[]},t=TODAY(),cm=t.slice(0,7);let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
+ const out={gv:[],xe:[],hv:[],lich:[],nghi:[],phien:[],thuchi:[],khach:[],ctv:[],taisan:[],congtay:[],tamung:[],hvrieng:[],xekm:[],baoduong:[]},t=TODAY(),cm=t.slice(0,7);let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
  const ph=()=>'09'+(10000000+Math.floor(rnd()*89999999));
  ['Trần Quốc Bảo','Lê Văn Hùng','Phạm Minh Tuấn','Nguyễn Thanh Sơn'].forEach((n,i)=>out.gv.push({id:'g_mau'+i,code:'GV'+String(i+1).padStart(3,'0'),name:n,phone:ph(),status:'active',license:i===3?'B, C1':'B',mau:true}));
  const XE=[['51A-123.45','Toyota Vios 2022','manual',560e6],['51A-678.90','Hyundai Accent 2019','manual',480e6],['51G-246.81','Mitsubishi Attrage 2025','auto',470e6],['51C-135.79','Isuzu QKR 2021','manual',620e6],['51A-975.31','Toyota Vios 2016','manual',420e6]];
@@ -1811,6 +1865,9 @@ function sample(){
   U_(1,'ung',0,1000000,'cho',{purpose:'Xăng dầu',note:'Tuần này chạy đường trường nhiều'});
   U_(2,'ung',20,2000000,'xong',{purpose:'Bảo dưỡng – sửa chữa'});U_(2,'chi',15,1200000,'ok',{cat:'Bảo dưỡng – thay dầu',vehicleId:'x_mau2',desc:'Thay dầu, lọc gió',inv:'giay',invNo:'BL-0457'});U_(2,'chi',2,950000,'bs',{cat:'Sửa chữa xe',vehicleId:'x_mau2',desc:'Thay má phanh',inv:'giay',invNo:'',okNote:'Thiếu số hoá đơn, chụp lại biên lai'});
   U_(3,'ung',25,1000000,'xong',{purpose:'Xăng dầu'});U_(3,'chi',22,760000,'ok',{cat:'Xăng dầu',vehicleId:'x_mau3',desc:'Đổ xăng',inv:'dt',invNo:'0013002'});U_(3,'hoan',5,240000,'xong',{note:'Nộp lại tiền thừa',by:'u_kt'})}
+ // km đầu ngày & bảo dưỡng
+ out.xe.forEach((x,i)=>{for(let d=6;d>=1;d--)out.xekm.push({id:`km_mau${i}_${d}`,vehicleId:x.id,teacherId:'g_mau'+(i%6),date:addD(t,-d),km:x.odo-d*85,by:'g_mau'+(i%6),at:Date.now()-d*864e5,mau:true});
+  if(i<3)out.baoduong.push({id:'bd_mau'+i,vehicleId:x.id,teacherId:'g_mau'+i,date:addD(t,-40+i*7),km:x.odo-(i===1?4700:i===2?5120:2600),items:i===1?['Thay dầu máy','Lọc dầu']:['Thay dầu máy','Lọc dầu','Lọc gió'],note:'Gara Thành Công',cost:i===1?650000:950000,status:'ok',by:'g_mau'+i,at:Date.now(),mau:true})});
  // tài sản & chi phí cố định
  XE.forEach(([p,m,,c],i)=>out.taisan.push({id:'a_mau'+i,kind:'asset',type:'xe',name:'Xe '+pad(i+1)+' '+m,vehicleId:'x_mau'+i,date:['2022-03-10','2019-08-02','2025-02-15','2021-06-20','2016-09-01'][i],months:[84,120,84,84,132][i],cost:c,salvage:Math.round(c*.35),mau:true}));
  out.taisan.push({id:'a_mau_pc',kind:'asset',type:'tb',name:'Máy tính văn phòng (3 bộ)',vehicleId:'',date:'2025-01-05',months:36,cost:36000000,salvage:0,mau:true},{id:'a_mau_bg',kind:'asset',type:'nt',name:'Bàn ghế văn phòng',vehicleId:'',date:'2024-06-01',months:60,cost:18000000,salvage:0,mau:true});
@@ -1850,6 +1907,7 @@ document.addEventListener('click',async e=>{
   case'pickDay':formLeave.st.toggle(el.dataset.d);break;case'dpm':formLeave.st.m=addM(formLeave.st.m,+el.dataset.k);break;
   case'lvFor':lvForForm();break;
   case'datRead':datRead();break;
+  case'kmIn':formKm(id||'');break;case'bdIn':formBd(id||'');break;case'bdEdit':formBd('',S.baoduong.get(id));break;
   case'ccShow':{const c_=S.hvrieng.get(id)?.cccd;if(c_){$('#ccv').textContent=c_;el.remove()}break}case'invRead':invRead();break;
   case'ccv':U.ccv=el.dataset.k;fill();break;case'newCT':formCT();break;case'editCT':formCT(S.congtay.get(id));break;
   case'ccTay':U.ccv='tay';U.ctg=id;fill();break;case'ctg':U.ctg=el.dataset.k;fill();break;
