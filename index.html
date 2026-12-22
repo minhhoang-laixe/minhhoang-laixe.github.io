@@ -400,10 +400,11 @@ function nextDue(h){if(h.status==='cancel')return null;return plan(h).find(x=>x.
 const cost=h=>{const l=cfg().lic[h.license]||{};return{hs:h.costHS!==''&&h.costHS!=null?+h.costHS:+l.costHS||0,dt:h.costDT!==''&&h.costDT!=null?+h.costDT:+l.costDT||0,hh:+h.hh||0}};
 const profit=h=>{const c=cost(h);return fee(h)-c.hs-c.dt-c.hh};
 const overlap=(a,b)=>{const x=tm(a.start);let y=tm(a.end);if(y<=x)y+=1440;const u=tm(b.start);let w=tm(b.end);if(w<=u)w+=1440;return x<w&&u<y};
+const isCounter=p=>p.counter===true||(p.counter!==false&&/bộ đếm DAT/.test(p.note||''));
 function clash(p,skip){
- if(p.status==='x')return[];const out=[];
+ if(p.status==='x'||isCounter(p))return[];const out=[];
  for(const q of S.phien.values()){
-  if(q.id===skip||q.status==='x'||q.date!==p.date||!overlap(p,q))continue;
+  if(q.id===skip||q.status==='x'||q.date!==p.date||isCounter(q)||!overlap(p,q))continue;
   if(p.teacherId&&q.teacherId===p.teacherId)out.push(`Giáo viên ${nm('gv',p.teacherId)} đã có phiên ${q.start}–${q.end}`);
   else if(p.vehicleId&&q.vehicleId===p.vehicleId)out.push(`Xe ${nm('xe',p.vehicleId,'plate')} đã chạy ${q.start}–${q.end}`);
   else if(p.studentId&&q.studentId===p.studentId)out.push(`Học viên ${nm('hv',p.studentId)} đã có phiên ${q.start}–${q.end}`);
@@ -1539,9 +1540,9 @@ function schedCands(tid,curP){
   .sort((a,b)=>b.date.localeCompare(a.date)||tm(b.start)-tm(a.start));
 }
 function candLabel(l){const p=derive().link[l.id];return`${fd(l.date)} ${l.start}–${l.end} · ${LTYPE[l.type]} · ${l.studentId?nm('hv',l.studentId):'Ca mở'}${p&&p.status==='plan'?' · đã có nháp':''}`}
-function formP(p={},preset={},teacherLock){
+function formP(p={},preset={},teacherLock){formP.lk=undefined;
  const isNew=!p.id;const v={date:TODAY(),start:'07:00',end:'09:00',brk:0,kind:'basic',km:'',night:0,at:0,datMin:'',datKm:'',datNight:0,datAt:0,scheduleId:'',...preset,...p};
- if(p.id)v.kind=pkind(p);
+ if(p.id)v.kind=pkind(p);v.counter=p.id?isCounter(p):(preset.counter??v.kind==='road');
  const mineOnly=!!teacherLock||(!can('lich.nhap')&&p.teacherId===myTeacher());
  const lockT=teacherLock||(mineOnly?p.teacherId:'');
  const locked=p.status==='ok'||p.status==='x'||(!isNew&&!can('lich.nhap')&&!(p.teacherId===myTeacher()&&can('lich.rieng')));
@@ -1550,7 +1551,7 @@ function formP(p={},preset={},teacherLock){
  const frm=openForm({title:isNew?'Nhập phiên học thực tế':`Phiên học · ${PST[p.status]}`,val:v,wide:true,top:datTop(p,locked),
   fields:[{h:'Ca trong lịch làm việc'},{k:'scheduleId',l:'Liên kết ca đã xếp',t:'sel',o:candOpts,w:1,ro:locked},
    {h:'Phiên học'},{k:'studentId',l:'Học viên',t:'combo',o:hvOpts(v.studentId),r:1,w:1,ro:locked},{k:'teacherId',l:'Giáo viên',t:'sel',o:optsKeep('gv','name',v.teacherId,'— Chọn —'),r:1,ro:locked||!!lockT},{k:'vehicleId',l:'Xe',t:'sel',o:optsKeep('xe','plate',v.vehicleId,'— Chọn —'),r:1,ro:locked},
-   {k:'kind',l:'Nội dung',t:'sel',o:Object.entries(LTYPE),ro:locked},{k:'date',l:'Ngày',t:'date',r:1,ro:locked},{k:'start',l:'Bắt đầu',t:'time',r:1,ro:locked},{k:'end',l:'Kết thúc',t:'time',r:1,ro:locked},
+   {k:'kind',l:'Nội dung',t:'sel',o:Object.entries(LTYPE),ro:locked},{k:'date',l:'Ngày',t:'date',r:1,ro:locked},{k:'start',l:'Bắt đầu',t:'time',r:1,ro:locked},{k:'end',l:'Kết thúc',t:'time',r:1,ro:locked},{k:'counter',l:'Giờ theo bộ đếm DAT (số đầu–cuối, không phải giờ đồng hồ)',t:'chk',w:1,ro:locked},
    {k:'brk',l:'Nghỉ giữa giờ (phút)',t:'number',ro:locked},{k:'km',l:'Km xe chạy',t:'number',ro:locked},{k:'night',l:'Giờ đêm (phút)',t:'number',ro:locked},{k:'at',l:'Giờ AT (phút)',t:'number',ro:locked},
    {h:'Phần treo DAT (chỉ cộng cho học viên, không tính công giáo viên)',cls:'datf'},{k:'datMin',l:'Thời gian treo DAT (phút)',t:'number',cls:'datf',ro:locked},{k:'datKm',l:'Km DAT',t:'number',cls:'datf',ro:locked},{k:'datNight',l:'DAT: giờ đêm (phút)',t:'number',cls:'datf',ro:locked},{k:'datAt',l:'DAT: giờ AT (phút)',t:'number',cls:'datf',ro:locked},
    {k:'note',l:'Ghi chú',t:'area',w:1,ro:locked}],
@@ -1563,6 +1564,7 @@ function formP(p={},preset={},teacherLock){
    if(o.scheduleId&&o.scheduleId!==formP.lastL){formP.lastL=o.scheduleId;const l=S.lich.get(o.scheduleId);if(l){if(l.studentId)setCombo(frm,'studentId',l.studentId);if(!lockT)frm.elements.teacherId.value=l.teacherId;frm.elements.vehicleId.value=l.vehicleId||'';frm.elements.date.value=l.date;frm.elements.start.value=l.start;frm.elements.end.value=l.end;frm.elements.kind.value=l.type;Object.assign(o,{studentId:frm.elements.studentId.value,vehicleId:l.vehicleId,date:l.date,start:l.start,end:l.end,kind:l.type})}}
    if(!o.scheduleId)formP.lastL='';
    if(isNew&&o.studentId&&o.studentId!==formP.lastS){formP.lastS=o.studentId;const lp=L('phien').filter(q=>q.studentId===o.studentId).sort((a,b)=>b.date.localeCompare(a.date))[0];if(lp&&!frm.elements.vehicleId.value)frm.elements.vehicleId.value=lp.vehicleId||''}
+   if(isNew&&o.kind!==formP.lk){if(formP.lk!==undefined&&frm.elements.counter){frm.elements.counter.checked=o.kind==='road';o.counter=o.kind==='road'}formP.lk=o.kind}
    const dat=o.kind==='dat';frm.querySelectorAll('.datf').forEach(e=>e.style.display=dat?'':'none');
    const d=dur(o),l=S.lich.get(o.scheduleId),cl=clash({...o,status:'pend'},p.id),xe=S.xe.get(o.vehicleId),h=S.hv.get(o.studentId);
    let n=`<div class="note">Giáo viên được tính <b>${hm(d)}</b> ${o.kind==='review'?'ôn tập':o.kind==='road'?'đường trường':'sa hình'}.${h?` Học viên được cộng ${o.kind==='road'?`<b>${hm(d)}</b> đường trường, <b>${nf.format(+o.km||0)} km</b>`:o.kind==='review'?`<b>${hm(d)}</b> ôn tập`:`<b>${hm(d)}</b> sa hình`}${dat?` + treo DAT <b>${hm(+o.datMin||0)}</b>, <b>${nf.format(+o.datKm||0)} km</b> vào đường trường`:''}.`:''}</div>`;
@@ -1587,7 +1589,7 @@ function formP(p={},preset={},teacherLock){
    if(!o.scheduleId&&!o.note)return'Phiên lẻ cần ghi chú lý do (ví dụ: học viên học bù).';
    const status=sub==='plan'?'plan':'pend';
    if(status==='pend'&&clash({...o,status},p.id).length)return'Phiên đang trùng giờ với phiên khác, kiểm tra lại.';
-   const id=p.id||uid('p'),rec={...p,...o,stage:dat?'basic':o.kind,dat,km:+o.km||0,brk:+o.brk||0,night:+o.night||0,at:+o.at||0,datMin:dat?+o.datMin||0:0,datKm:dat?+o.datKm||0:0,datNight:dat?+o.datNight||0:0,datAt:dat?+o.datAt||0:0,status,by:p.by||meId()};delete rec.kind;
+   const id=p.id||uid('p'),rec={...p,...o,stage:dat?'basic':o.kind,dat,km:+o.km||0,brk:+o.brk||0,night:+o.night||0,at:+o.at||0,datMin:dat?+o.datMin||0:0,datKm:dat?+o.datKm||0:0,datNight:dat?+o.datNight||0:0,datAt:dat?+o.datAt||0:0,counter:!!o.counter,status,by:p.by||meId()};delete rec.kind;
    {const er=await datSaveImgs(rec);if(er)return er}
    rec.log=log(p,(isNew?'Nhập phiên':'Sửa')+(status==='pend'?' & gửi xác nhận':' (nháp)'));
    await save('phien',id,rec);toast(status==='pend'?'Đã gửi Điều hành xác nhận':'Đã lưu nháp')},
