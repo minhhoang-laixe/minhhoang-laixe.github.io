@@ -280,6 +280,10 @@ const PST={plan:'Nháp',pend:'Chờ xác nhận',ok:'Đã xác nhận',x:'Đã h
 const PCLS={plan:'g',pend:'pend',ok:'ok',x:'x'};
 const GVST={active:'Đang dạy',leave:'Nghỉ phép',off:'Đã nghỉ'};
 const XEST={ready:'Sẵn sàng',maint:'Bảo dưỡng',off:'Ngưng dùng'};
+const NHOM={mh:'Minh Hoàng (MH)',hcc:'Huy Chôm Chôm (HCC)',cu:'Học viên cũ, đối tác'};
+const NHPRE={mh:'MH',hcc:'HCC',cu:'CU-'};
+const nhomOf=h=>h.nhom||(/^MH/i.test(h.code)?'mh':/^HCC/i.test(h.code)?'hcc':'cu');
+const nextCode=nh=>{const p=NHPRE[nh]||'MH',re_=new RegExp('^'+p.replace('-','\\-'),'i');const n=Math.max(0,...L('hv').filter(x=>re_.test(x.code)).map(x=>+String(x.code).replace(/\D/g,'')||0));return p+String(n+1).padStart(4,'0')};
 const HVST={study:'Đang học',pause:'Tạm dừng',exam:'Chờ thi',done:'Đã tốt nghiệp',cancel:'Huỷ hồ sơ'};
 const HVCLS={study:'',pause:'g',exam:'pend',done:'ok',cancel:'x'};
 const GEAR={manual:'Số sàn',auto:'Số tự động'};
@@ -838,10 +842,12 @@ fill(){
 /* ---------- Học viên ---------- */
 V['hoc-vien']={shell:()=>H('Học viên',can('hv.nhap')?'<button class="btn p" data-act="newH">+ Đăng ký học viên</button>':'')+`
 <div class="tools"><input id="hq" type="search" placeholder="Tìm tên, mã, số điện thoại${can('hv.cccd')?', CCCD':''}…" value="${esc(U.hq)}"><select id="hlic" aria-label="Hạng"><option value="">Tất cả hạng</option>${Object.entries(cfg().lic).map(([k,v])=>`<option value="${k}" ${U.hlic===k?'selected':''}>${esc(v.label)}</option>`).join('')}</select></div>
-<div class="tools chips" id="hst"></div><section class="panel" style="padding:6px 10px"><div id="hl"></div></section>`,
+<div class="tools chips" id="hnh"></div><div class="tools chips" id="hst"></div><section class="panel" style="padding:6px 10px"><div id="hl"></div></section>`,
 fill(){
  const q=norm(U.hq),money_=canAny('so.xem','thu.lap');
- const base=L('hv').filter(h=>(!U.hlic||h.license===U.hlic)&&(!q||norm([h.name,h.code,h.phone,h.course,can('hv.cccd')?S.hvrieng.get(h.id)?.cccd:''].join(' ')).includes(q)));
+ const base0=L('hv').filter(h=>(!U.hlic||h.license===U.hlic)&&(!q||norm([h.name,h.code,h.phone,h.course,can('hv.cccd')?S.hvrieng.get(h.id)?.cccd:''].join(' ')).includes(q)));
+ $('#hnh').innerHTML=chips('hnh',U.hnh||'',[['','Tất cả nhóm',base0.length],...Object.entries(NHOM).map(([k,t])=>[k,t,base0.filter(h=>nhomOf(h)===k).length])]);
+ const base=base0.filter(h=>!U.hnh||nhomOf(h)===U.hnh);
  $('#hst').innerHTML=chips('hst',U.hst,[['all','Tất cả',base.length],...Object.entries(HVST).map(([k,t])=>[k,t,base.filter(h=>h.status===k).length]),['ready','Đủ điều kiện thi',base.filter(h=>h.status==='study'&&progress(h).done).length]]);
  const list=base.filter(h=>U.hst==='all'||(U.hst==='ready'?h.status==='study'&&progress(h).done:h.status===U.hst)).sort((a,b)=>String(a.code).localeCompare(String(b.code),'vi',{numeric:true}));
  if(!list.length){$('#hl').innerHTML=`<p class="empty">Không có học viên nào.</p>`;return}
@@ -1619,18 +1625,19 @@ function slotText(){
 function formH(h={},preset={}){
  const c=cfg(),isNew=!h.id,full=can('hv.nhap'),pl=can('loinhuan');
  const v={status:'study',license:'B2',start:TODAY(),source:'fb',salesId:meId(),...preset,...h,cccd:S.hvrieng.get(h.id)?.cccd||''};
- if(isNew&&!v.code){const nums=L('hv').map(x=>+String(x.code).replace(/\D/g,'')||0);v.code='HV'+String(Math.max(0,...nums)+1).padStart(4,'0')}
+ v.nhom=v.nhom||nhomOf({code:v.code||''});if(isNew&&!v.code){v.nhom=preset.nhom||U.hnh||'mh';v.code=nextCode(v.nhom)}
  const p=Array.isArray(v.plan)?v.plan:[];for(let i=0;i<3;i++){v['a'+i]=p[i]?.a??'';v['d'+i]=p[i]?.d??''}
  if(isNew&&!p.length){const f=c.lic[v.license]?.fee||0;v.a0=Math.round(f/2);v.d0=v.start;v.a1=f-Math.round(f/2);v.d1=addD(v.start,30)}
  const ro=!full;
  openForm({title:isNew?'Đăng ký học viên':'Hồ sơ '+h.name,val:v,wide:true,fields:[
-  {h:'Thông tin học viên'},{k:'name',l:'Họ tên',r:1,ro},{k:'phone',l:'Điện thoại',t:'tel',ro},...(can('hv.cccd')?[{k:'cccd',l:'Số CCCD (12 số)',ph:'VD 001203012345',t:'tel'}]:[]),{k:'code',l:'Mã học viên',r:1,ro},{k:'license',l:'Hạng',t:'sel',o:Object.entries(c.lic).map(([k,x])=>[k,x.label]),ro},{k:'course',l:'Khoá',ph:'VD: K12/2026',ro},{k:'start',l:'Ngày đăng ký',t:'date',ro},
+  {h:'Thông tin học viên'},{k:'name',l:'Họ tên',r:1,ro},{k:'phone',l:'Điện thoại',t:'tel',ro},...(can('hv.cccd')?[{k:'cccd',l:'Số CCCD (12 số)',ph:'VD 001203012345',t:'tel'}]:[]),{k:'nhom',l:'Nhóm học viên',t:'sel',o:Object.entries(NHOM),ro},{k:'code',l:'Mã học viên',r:1,ro},{k:'license',l:'Hạng',t:'sel',o:Object.entries(c.lic).map(([k,x])=>[k,x.label]),ro},{k:'course',l:'Khoá',ph:'VD: K12/2026',ro},{k:'start',l:'Ngày đăng ký',t:'date',ro},
   {h:'Đào tạo'},{k:'teacherId',l:'Giáo viên phụ trách',t:'sel',o:optsKeep('gv','name',v.teacherId,'— Chưa phân công —')},{k:'status',l:'Trạng thái',t:'sel',o:Object.entries(HVST)},{k:'basicReq',l:`Giờ sa hình yêu cầu (phút, để trống = ${c.basic})`,t:'number'},{k:'blockBook',l:'Chặn đặt lịch (ghi lý do)',ph:'VD: chưa đóng học phí đợt 2'},{k:'theory',l:'Đã xong lý thuyết',t:'chk'},{k:'cabin',l:'Đã xong cabin',t:'chk'},
   ...(full?[{h:'Nguồn khách & hoa hồng'},{k:'source',l:'Kênh',t:'sel',o:Object.entries(SRC)},{k:'salesId',l:'Nhân viên kinh doanh',t:'sel',o:()=>salesOpts(v.salesId)},{k:'ctvId',l:'Cộng tác viên / người giới thiệu',t:'sel',o:optsKeep('ctv','name',v.ctvId,'— Không có —')},{k:'hh',l:'Hoa hồng (đ)',t:'number'},
    {h:'Học phí & các đợt đóng'},{k:'fee',l:'Học phí trọn gói (để trống = theo hạng)',t:'number',w:1},{k:'a0',l:'Đợt 1 (đ)',t:'number'},{k:'d0',l:'Hạn đợt 1',t:'date'},{k:'a1',l:'Đợt 2 (đ)',t:'number'},{k:'d1',l:'Hạn đợt 2',t:'date'},{k:'a2',l:'Đợt 3 (đ)',t:'number'},{k:'d2',l:'Hạn đợt 3',t:'date'}]:[]),
   ...(pl?[{h:'Giá vốn (chỉ Chủ thấy) · để trống = theo hạng'},{k:'costHS',l:'Giá vào hồ sơ (đ)',t:'number'},{k:'costDT',l:'Phí đào tạo (đ)',t:'number'}]:[]),
   {k:'note',l:'Ghi chú',t:'area',w:1}],
-  onInput(o,frm){if(!full)return'<div class="note">Bạn chỉ đổi được phần đào tạo và ghi chú. Hồ sơ & học phí do Kinh doanh quản lý.</div>';
+  onInput(o,frm){if(isNew&&o.nhom&&o.nhom!==formH.nh){formH.nh=o.nhom;if(/^(MH|HCC|CU-)\d+$/i.test(o.code))frm.elements.code.value=nextCode(o.nhom)}
+   if(!full)return'<div class="note">Bạn chỉ đổi được phần đào tạo và ghi chú. Hồ sơ & học phí do Kinh doanh quản lý.</div>';
    if(o.ctvId&&o.ctvId!==formH.lastC){formH.lastC=o.ctvId;const ct=S.ctv.get(o.ctvId);if(ct?.rate&&!o.hh)frm.elements.hh.value=ct.rate}
    const f=+o.fee||c.lic[o.license]?.fee||0,pl_=(+o.a0||0)+(+o.a1||0)+(+o.a2||0);let n=`<div class="note">Học phí <b>${money(f)}</b> · tổng các đợt <b>${money(pl_)}</b>${pl_!==f?` <span class="red">(lệch ${money(f-pl_)})</span>`:' ✓'}</div>`;
    if(pl){const cc=cost({...o,license:o.license});n+=`<div class="note">Lợi nhuận dự kiến: <b>${money(f-cc.hs-cc.dt-(+o.hh||0))}</b></div>`}return n},
@@ -1646,7 +1653,7 @@ function formH(h={},preset={}){
    if(preset.leadId){const k=S.khach.get(preset.leadId);if(k)await save('khach',k.id,{...k,stage:'chot',hvId:id,log:log(k,'Chốt đăng ký')})}
    toast(isNew?'Đã đăng ký học viên':'Đã lưu hồ sơ');if(!isNew)setTimeout(()=>openH(id),50)},
   onDel:h.id&&full?async()=>{if(L('phien').some(p=>p.studentId===h.id)||L('thuchi').some(t=>t.studentId===h.id)){toast('Hồ sơ đã có phiên học hoặc phiếu tiền, hãy chuyển trạng thái “Huỷ hồ sơ”');return}await delWithUndo('hv',h.id,'học viên')}:null});
- formH.lastC=v.ctvId;
+ formH.lastC=v.ctvId;formH.nh=v.nhom;
 }
 function salesOpts(curId){const ids=new Set([...S.ns.entries()].filter(([,v])=>['kd','ql'].includes(v.role)).map(([i])=>i));if(curId)ids.add(curId);ids.add(meId());if(mode==='local'){ids.add('u_kd1');ids.add('u_kd2')}return[['','— Không —'],...[...ids].map(i=>[i,who(i)])]}
 function openH(id){
@@ -1743,7 +1750,7 @@ function sample(){
  // 24 học viên đang học + 30 học viên khoá trước (đã tốt nghiệp) để có lịch sử 6 tháng
  for(let i=0;i<54;i++){const old=i>=24;const lic=i%6===5?'C1':i%3===0?'B1':'B2';const g=lic==='C1'?3:i%3;const f=DEF_CFG.lic[lic].fee;
   const st=old?addD(t,-185+(i-24)*4):addD(t,-55+i*2);const src=i%5===4?'ctv':pick(['fb','fb','zalo','tiktok','gt','google']);const ctv=src==='ctv'?'c_mau'+(i%4):'';
-  const h={id:'h_mau'+i,code:'HV'+String(old?11+i:101+i).padStart(4,'0'),name:`${pick(HO)} ${pick(DEM)} ${TEN[i%TEN.length]}`,phone:ph(),license:lic,teacherId:'g_mau'+g,course:old?'K09/2026':i<10?'K11/2026':'K12/2026',start:st,source:src,ctvId:ctv,hh:ctv?out.ctv[i%4].rate:0,salesId:i%2?'u_kd2':'u_kd1',fee:f,plan:[{a:Math.round(f/2),d:st},{a:f-Math.round(f/2),d:addD(st,35)}],status:old?'done':i===23?'pause':'study',theory:old||i%7!==3,cabin:old||i%5!==1,mau:true};out.hv.push(h);
+  const h={id:'h_mau'+i,code:(i%3===2?'HCC':'MH')+String(old?11+i:101+i).padStart(4,'0'),name:`${pick(HO)} ${pick(DEM)} ${TEN[i%TEN.length]}`,phone:ph(),license:lic,teacherId:'g_mau'+g,course:old?'K09/2026':i<10?'K11/2026':'K12/2026',start:st,source:src,ctvId:ctv,hh:ctv?out.ctv[i%4].rate:0,salesId:i%2?'u_kd2':'u_kd1',fee:f,plan:[{a:Math.round(f/2),d:st},{a:f-Math.round(f/2),d:addD(st,35)}],status:old?'done':i===23?'pause':'study',theory:old||i%7!==3,cabin:old||i%5!==1,mau:true};out.hv.push(h);
   if(i%3!==2)out.hvrieng.push({id:h.id,cccd:'0'+String(1+i%9).padStart(2,'0')+'20'+String(3000000+i*7919).slice(-6)+String(i%10),mau:true});
   const[p1,p2]=h.plan;T({id:'t_mau_a'+i,type:'in',cat:'Học phí',amount:p1.a,date:p1.d,studentId:h.id,status:'xong',doneAt:p1.d,method:i%2?'Chuyển khoản':'Tiền mặt',by:h.salesId,desc:'Học phí đợt 1 – '+h.name});
   if(p2.d<=addD(t,3)&&(old||i%4!==1))T({id:'t_mau_b'+i,type:'in',cat:'Học phí',amount:p2.a,date:p2.d<t?p2.d:t,studentId:h.id,status:!old&&i%5===2?'cho':'xong',doneAt:!old&&i%5===2?'':(p2.d<t?p2.d:t),by:h.salesId,desc:'Học phí đợt 2 – '+h.name});
@@ -1878,7 +1885,7 @@ document.addEventListener('click',async e=>{
   case'okAll':{const ps=L('phien').filter(p=>p.status==='pend'&&p.date.startsWith(U.pm)&&(!U.pgv||p.teacherId===U.pgv)&&!clash(p,p.id).length);for(const p of ps)await setStatus(p.id,'ok','Xác nhận hàng loạt');toast(`Đã xác nhận ${ps.length} phiên`);break}
   case'pst':U.pst=el.dataset.k;U.plim=150;fill();break;
   case'pmore':U.plim+=150;fill();break;
-  case'hst':U.hst=el.dataset.k;fill();break;
+  case'hnh':U.hnh=el.dataset.k;fill();break;case'hst':U.hst=el.dataset.k;fill();break;
   case'kst':U.kst=U.kst===el.dataset.k?'all':el.dataset.k;fill();break;
   case'stab':U.stab=el.dataset.k;fill();break;
   case'cnf':U.cnf=el.dataset.k;fill();break;
