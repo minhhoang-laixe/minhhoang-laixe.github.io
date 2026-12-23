@@ -1603,6 +1603,7 @@ function calc(months,cut){
  for(const c of S.congtay.values()){if(c.status==='huy'||!inR(c.date))continue;const k=c.teacherId+'|'+c.date.slice(0,7);tMin[k]=(tMin[k]||0)+ctMin(c)}
  const add=(g,name,a,vid)=>{if(!a)return;res.g[g]+=a;const k=g+'|'+name;(res.lines[k]||(res.lines[k]={g,name,a:0})).a+=a;if(vid&&['vh','ps','cd'].includes(g))V_(vid)[g]+=a};
  for(const t of S.thuchi.values()){if(t.type!=='out'||!['duyet','xong'].includes(t.status)||!inR(t.cat==='Lương nhân viên'?salMonth(t)+'-15':t.date))continue;const g=CATG[t.cat]??'pb';if(!g||g==='lg')continue;add(g,t.cat,+t.amount||0,t.vehicleId)}
+ for(const t of S.thuchi.values()){if(t.type!=='in'||t.cat!=='Thu khác'||!t.vehicleId||t.status!=='xong'||!inR(t.date))continue;add('ps','Đền bù thiệt hại xe (trừ vào chi phí)',-(+t.amount||0),t.vehicleId)}
  const sal={};for(const t of S.thuchi.values())if(t.type==='out'&&t.cat==='Lương giáo viên'&&t.teacherId&&['duyet','xong'].includes(t.status)){const k=t.teacherId+'|'+salMonth(t);sal[k]=(sal[k]||0)+(+t.amount||0)}
  const nvM={};for(const t of S.thuchi.values())if(t.type==='out'&&t.cat==='Lương nhân viên'&&['duyet','xong'].includes(t.status)){const k=salMonth(t);nvM[k]=(nvM[k]||0)+(+t.amount||0)}
  const nvLast=m=>{const ks=Object.keys(nvM).filter(k=>k<m&&nvM[k]>0).sort();return ks.length?[ks[ks.length-1],nvM[ks[ks.length-1]]]:null};
