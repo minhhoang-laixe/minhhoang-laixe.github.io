@@ -75,6 +75,7 @@ service cloud.firestore {
     match /dot/{id} { allow read: if anyRole(); allow write: if isRole(['ql', 'kd', 'dh']); }
     match /dichvu/{id} { allow read: if anyRole(); allow write: if isRole(['ql']); }
     match /dvdon/{id} { allow read, write: if isRole(['ql', 'kd', 'kt']); }
+    match /kpiloi/{id} { allow read, write: if isRole(['ql', 'dh']); }
     match /anh/{id} { allow read: if role() == 'chu' || isRole(['ql', 'kt']) || (anyRole() && resource.data.by == request.auth.uid); allow create: if anyRole() && request.resource.data.by == request.auth.uid && request.resource.data.d.size() < 900000; allow update, delete: if role() == 'chu'; }
 
     // Riêng Chủ
