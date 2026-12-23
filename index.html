@@ -329,11 +329,12 @@ const SRC={fb:'Facebook',threads:'Threads',zalo:'Zalo',tiktok:'TikTok',google:'G
 const LST={moi:'Mới',lienhe:'Đã liên hệ',tuvan:'Đã tư vấn',hen:'Hẹn đóng tiền',chot:'Đã đăng ký',mat:'Không đăng ký'};
 const CTVK={ctv:'Cộng tác viên',hvcu:'Học viên cũ',doitac:'Đối tác'};
 const CAT_IN=['Học phí','Dịch vụ lẻ','Lệ phí thi','Phí sát hạch lại','Phạt không đến','Thu khác'];
+const salMonth=t=>t.month||(String(t.date).slice(8,10)<='15'?(()=>{const y=+t.date.slice(0,4),m=+t.date.slice(5,7)-1;return m?`${y}-${pad(m)}`:`${y-1}-12`})():String(t.date).slice(0,7));
 const CATG={'Xăng dầu':'vh','Thuê sân tập':'vh','Rửa xe':'vh','Bảo dưỡng – thay dầu':'vh','Phí đường bộ, đăng kiểm':'vh','Bảo dưỡng – sửa chữa':'vh','Sửa chữa xe':'ps','Phụ tùng':'ps','Chi khác':'ps','Lương giáo viên':'lg','Lương nhân viên':'pb','Hoa hồng':'pb','Lệ phí nộp hồ sơ':'pb','Quảng cáo':'pb','Văn phòng':'pb','Điện nước, mạng':'pb','Mua tài sản':'','Trả chi phí cố định đã khai':''};
 const CAT_OUT=Object.keys(CATG).filter(k=>k!=='Bảo dưỡng – sửa chữa');
 const TST={in:{cho:'Chờ thu',xong:'Đã thu',huy:'Đã huỷ'},out:{cho:'Chờ duyệt',duyet:'Chờ chi',xong:'Đã chi',huy:'Đã huỷ'}};
 const TCLS={cho:'pend',duyet:'',xong:'ok',huy:'x'};
-const DEF_CFG={name:'Đào Tạo Lái Xe Minh Hoàng',basic:480,night:120,rate:{hourly:200000,perKm:5000,wage:75000},lic:{
+const DEF_CFG={name:'Đào Tạo Lái Xe Minh Hoàng',basic:480,night:120,rate:{hourly:200000,perKm:5000,wage:70000},lic:{
  B1:{label:'B1 (số tự động)',road:730,km:710,atMin:0,atMax:0,fee:16500000,costHS:3500000,costDT:6000000},
  B2:{label:'B2 (số sàn)',road:1210,km:810,atMin:192,atMax:384,fee:19000000,costHS:3500000,costDT:8000000},
  C1:{label:'C1 (xe tải)',road:1450,km:825,atMin:192,atMax:384,fee:26000000,costHS:4500000,costDT:11000000}}};
@@ -1601,9 +1602,12 @@ function calc(months,cut){
   const k=p.teacherId+'|'+p.date.slice(0,7);tMin[k]=(tMin[k]||0)+m}
  for(const c of S.congtay.values()){if(c.status==='huy'||!inR(c.date))continue;const k=c.teacherId+'|'+c.date.slice(0,7);tMin[k]=(tMin[k]||0)+ctMin(c)}
  const add=(g,name,a,vid)=>{if(!a)return;res.g[g]+=a;const k=g+'|'+name;(res.lines[k]||(res.lines[k]={g,name,a:0})).a+=a;if(vid&&['vh','ps','cd'].includes(g))V_(vid)[g]+=a};
- for(const t of S.thuchi.values()){if(t.type!=='out'||!['duyet','xong'].includes(t.status)||!inR(t.date))continue;const g=CATG[t.cat]??'pb';if(!g||g==='lg')continue;add(g,t.cat,+t.amount||0,t.vehicleId)}
- const sal={};for(const t of S.thuchi.values())if(t.type==='out'&&t.cat==='Lương giáo viên'&&t.teacherId&&t.month&&['duyet','xong'].includes(t.status)){const k=t.teacherId+'|'+t.month;sal[k]=(sal[k]||0)+(+t.amount||0)}
+ for(const t of S.thuchi.values()){if(t.type!=='out'||!['duyet','xong'].includes(t.status)||!inR(t.cat==='Lương nhân viên'?salMonth(t)+'-15':t.date))continue;const g=CATG[t.cat]??'pb';if(!g||g==='lg')continue;add(g,t.cat,+t.amount||0,t.vehicleId)}
+ const sal={};for(const t of S.thuchi.values())if(t.type==='out'&&t.cat==='Lương giáo viên'&&t.teacherId&&['duyet','xong'].includes(t.status)){const k=t.teacherId+'|'+salMonth(t);sal[k]=(sal[k]||0)+(+t.amount||0)}
+ const nvM={};for(const t of S.thuchi.values())if(t.type==='out'&&t.cat==='Lương nhân viên'&&['duyet','xong'].includes(t.status)){const k=salMonth(t);nvM[k]=(nvM[k]||0)+(+t.amount||0)}
+ const nvLast=m=>{const ks=Object.keys(nvM).filter(k=>k<m&&nvM[k]>0).sort();return ks.length?[ks[ks.length-1],nvM[ks[ks.length-1]]]:null};
  for(const m of months){const f=fac(m);if(!f)continue;
+  if(!nvM[m]&&m<=MONTH()){const p=nvLast(m);if(p){add('pb',`Lương nhân viên (tạm tính = tháng ${+p[0].slice(5)}/${p[0].slice(0,4)})`,p[1]*f);res.pbEst=(res.pbEst||0)+p[1]*f;res.est.add(m)}}
   for(const g of S.gv.values()){const k=g.id+'|'+m;let a;if(sal[k]!=null){a=sal[k]*f}else{a=(tMin[k]||0)/60*(+r.wage||0);if(a)res.est.add(m)}
    if(a){add('lg',sal[k]!=null?'Lương giáo viên':'Lương giáo viên (tạm tính theo giờ)',a);const t=T_(g.id);t.sal+=a;if(sal[k]==null)t.est=true}}
   for(const a of S.taisan.values()){
@@ -1663,9 +1667,9 @@ fill(){
  <div class="kpi"><small>Doanh thu đường trường</small><b>${mshort(c.rRev)}</b><i>${nf.format(Math.round(c.rKm))} km × ${nf.format(r.perKm)} đ</i>${chg(c.rRev,p.rRev)}</div>
  <div class="kpi"><small>Doanh thu gộp</small><b>${mshort(c.rev)}</b><i>${c.n} phiên đã xác nhận</i>${chg(c.rev,p.rev)}</div>
  <div class="kpi"><small>Tổng chi phí</small><b>${mshort(c.cost)}</b><i>5 nhóm chi phí</i>${chg(c.cost,p.cost,false)}</div></div>`;
- if(P.running&&P.k==='m'){const f=P.total/P.elapsed,frev=c.rev*f,fcost=(c.g.vh+c.g.lg)*f+c.g.ps+c.g.pb+c.g.cd*f;
+ if(P.running&&P.k==='m'){const f=P.total/P.elapsed,frev=c.rev*f,fcost=(c.g.vh+c.g.lg)*f+c.g.ps+c.g.pb+(c.pbEst||0)*(f-1)+c.g.cd*f;
   h+=`<div class="banner"><span><b>Dự kiến cả tháng nếu giữ nhịp hiện tại:</b> doanh thu ~${mshort(frev)}, chi phí ~${mshort(fcost)}, lợi nhuận <b class="${frev-fcost<0?'red':'okc'}">~${mshort(frev-fcost)}</b>. Doanh thu, vận hành và lương tạm tính nhân theo số ngày; cố định tính đủ tháng; phát sinh và phòng ban giữ như đã chi.</span></div>`}
- if(c.est.size)h+=`<div class="banner w"><span>Lương giáo viên ${[...c.est].sort().map(m=>'T'+(+m.slice(5))).join(', ')} đang <b>tạm tính</b> = giờ dạy × ${nf.format(r.wage)} đ vì chưa có phiếu lương đã duyệt. Lập ở mục Bảng lương để có số thật.</span></div>`;
+ if(c.est.size)h+=`<div class="banner w"><span>Tháng ${[...c.est].sort().map(m=>+m.slice(5)).join(', ')} có lương <b>tạm tính</b> vì chưa có phiếu lương đã duyệt: lương giáo viên = giờ dạy × ${nf.format(r.wage)} đ (sửa trong Cài đặt), lương phòng ban = tháng liền trước. Khi có phiếu chi lương thật (ghi đúng “Lương của tháng”), số tạm tính tự thay bằng số thật.</span></div>`;
  h+=`<div class="cols"><div><section class="panel"><h2>Doanh thu và lợi nhuận theo tháng</h2><div id="ch1" class="chart"></div>${legend([[RVC.b,'Sa hình, ôn tập'],[RVC.r,'Đường trường'],['var(--ok)','Lợi nhuận',1]])}<p class="muted sm" style="margin:6px 0 0">Triệu đồng · tháng đang chạy tính đến hôm nay</p></section>
  <section class="panel"><h2>Chi phí theo tháng</h2><div id="ch2" class="chart"></div>${legend(Object.entries(CG).map(([k,n])=>[CGC[k],n.replace('Chi phí ','')]))}</section></div>
  <section class="panel"><h2>Đánh giá ${P.label.toLowerCase()}</h2><ul class="ins" id="ins"></ul></section></div>
@@ -2074,8 +2078,9 @@ function formT(t={},preset={}){
   !isIn?{k:'vehicleId',l:'Chi cho xe',t:'sel',o:optsKeep('xe','plate',v.vehicleId,'— Không gắn xe —')}:null,
   isIn||['Hoa hồng'].includes(v.cat)?{k:'studentId',l:'Học viên',t:'sel',o:optsKeep('hv','name',v.studentId,'— Không gắn học viên —')}:null,
   !isIn&&v.teacherId?{k:'teacherId',l:'Giáo viên',t:'sel',o:optsKeep('gv','name',v.teacherId),ro:1}:null,
+  !isIn?{k:'month',l:'Lương của tháng (chỉ với phiếu lương; bỏ trống = tự hiểu)',t:'month'}:null,
   {k:'desc',l:'Nội dung',w:1,r:1}],
-  onInput:o=>{if(!isIn)return`<div class="note">Nhóm chi phí: <b>${CG[CATG[o.cat]]||'không tính vào chi phí (đã khai ở Tài sản)'}</b>. Phiếu chờ Chủ duyệt, sau đó Kế toán chi.</div>`;if(!o.studentId)return'';const h=S.hv.get(o.studentId);const nd=h&&nextDue(h);return h?`<div class="note">${esc(h.name)} còn nợ <b>${money(Math.max(0,debt(h)))}</b>${nd?` · đợt ${nd.i+1} cần ${money(nd.left)}${nd.d?' (hạn '+fd(nd.d)+')':''}`:''}${derive().pendIn[h.id]?` · đã có ${money(derive().pendIn[h.id])} chờ thu`:''}</div><div class="note">Phiếu chuyển Kế toán xác nhận khi tiền về.</div>`:''},
+  onInput:o=>{if(!isIn)return`<div class="note">Nhóm chi phí: <b>${CG[CATG[o.cat]]||'không tính vào chi phí (đã khai ở Tài sản)'}</b>.${/^Lương/.test(o.cat)?(()=>{const sm=salMonth({month:o.month,date:o.date||TODAY()});return` Tính vào chi phí <b>tháng ${+sm.slice(5)}/${sm.slice(0,4)}</b>.`})():''} Phiếu chờ Chủ duyệt, sau đó Kế toán chi.</div>`;if(!o.studentId)return'';const h=S.hv.get(o.studentId);const nd=h&&nextDue(h);return h?`<div class="note">${esc(h.name)} còn nợ <b>${money(Math.max(0,debt(h)))}</b>${nd?` · đợt ${nd.i+1} cần ${money(nd.left)}${nd.d?' (hạn '+fd(nd.d)+')':''}`:''}${derive().pendIn[h.id]?` · đã có ${money(derive().pendIn[h.id])} chờ thu`:''}</div><div class="note">Phiếu chuyển Kế toán xác nhận khi tiền về.</div>`:''},
   async onSave(o){if(!(+o.amount>0))return'Số tiền phải lớn hơn 0.';
    const auto=!isIn&&isNew&&can('chi.duyet');
    await save('thuchi',t.id||uid('t'),{...t,...o,type:v.type,...(v.src?{src:v.src,srcId:v.srcId}:{}),amount:+o.amount,ctvId:v.ctvId||'',teacherId:v.teacherId||'',month:v.month||'',status:t.status||(auto?'duyet':'cho'),by:t.by||meId(),...(auto?{okBy:meId()}:{}),log:log(t,isNew?'Lập phiếu':'Sửa phiếu')});toast(isNew?(isIn?'Đã lập phiếu thu, chờ Kế toán xác nhận':auto?'Đã lập phiếu chi (đã duyệt)':'Đã gửi đề nghị chi, chờ Chủ duyệt'):'Đã lưu')},
