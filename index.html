@@ -329,7 +329,7 @@ const SRC={fb:'Facebook',threads:'Threads',zalo:'Zalo',tiktok:'TikTok',google:'G
 const LST={moi:'Mới',lienhe:'Đã liên hệ',tuvan:'Đã tư vấn',hen:'Hẹn đóng tiền',chot:'Đã đăng ký',mat:'Không đăng ký'};
 const CTVK={ctv:'Cộng tác viên',hvcu:'Học viên cũ',doitac:'Đối tác'};
 const CAT_IN=['Học phí','Dịch vụ lẻ','Lệ phí thi','Phí sát hạch lại','Phạt không đến','Thu khác'];
-const salMonth=t=>t.month||(String(t.date).slice(8,10)<='15'?(()=>{const y=+t.date.slice(0,4),m=+t.date.slice(5,7)-1;return m?`${y}-${pad(m)}`:`${y-1}-12`})():String(t.date).slice(0,7));
+const salMonth=t=>(t.month&&!(t.by==='nhap_app_cu'&&t.month===String(t.date).slice(0,7))?t.month:'')||(String(t.date).slice(8,10)<='15'?(()=>{const y=+t.date.slice(0,4),m=+t.date.slice(5,7)-1;return m?`${y}-${pad(m)}`:`${y-1}-12`})():String(t.date).slice(0,7));
 const CATG={'Xăng dầu':'vh','Thuê sân tập':'vh','Rửa xe':'vh','Bảo dưỡng – thay dầu':'vh','Phí đường bộ, đăng kiểm':'vh','Bảo dưỡng – sửa chữa':'vh','Sửa chữa xe':'ps','Phụ tùng':'ps','Chi khác':'ps','Lương giáo viên':'lg','Lương nhân viên':'pb','Hoa hồng':'pb','Lệ phí nộp hồ sơ':'pb','Quảng cáo':'pb','Văn phòng':'pb','Điện nước, mạng':'pb','Mua tài sản':'','Trả chi phí cố định đã khai':''};
 const CAT_OUT=Object.keys(CATG).filter(k=>k!=='Bảo dưỡng – sửa chữa');
 const TST={in:{cho:'Chờ thu',xong:'Đã thu',huy:'Đã huỷ'},out:{cho:'Chờ duyệt',duyet:'Chờ chi',xong:'Đã chi',huy:'Đã huỷ'}};
