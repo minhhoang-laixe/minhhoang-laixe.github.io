@@ -516,7 +516,7 @@ const ico=(k,z=20)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" fill="n
 /* ================= điều hướng ================= */
 const NAV=[
  ['',[['tong-quan','Tổng quan','home',()=>can('tq')],['ket-qua','Kết quả kinh doanh','trend',()=>can('loinhuan')],['lich-cua-toi','Lịch dạy của tôi','calcheck',()=>can('lich.rieng')&&!can('lich.xem'),'toi'],['quy-cua-toi','Quỹ tạm ứng','wallet',()=>can('lich.rieng')&&!can('lich.xem'),'quy'],['nghi-cua-toi','Nghỉ làm của tôi','calx',()=>isStaff()]]],
- ['Đào tạo',[['lich','Lịch làm việc','cal',()=>can('lich.xem')],['phien','Phiên học thực tế','clip',()=>can('lich.xem'),'phien'],['dat-lich','Phát hành & đặt ca','calplus',()=>canAny('datlich','lich.nhap'),'dat'],['nghi','Nghỉ làm','calx',()=>canNghiAny(),'nghi'],['hoc-vien','Học viên','stu',()=>can('hv.xem')],['dot','Đợt hồ sơ','layers',()=>can('hv.xem')],['diem-gv','Chấm điểm GV','star',()=>kpiCan()],['giao-vien','Giáo viên','gv',()=>can('gvxe')],['xe','Xe tập lái','car',()=>can('gvxe')],['cham-cong','Chấm công','clock',()=>can('cc')]]],
+ ['Đào tạo',[['lich','Lịch làm việc','cal',()=>can('lich.xem')],['phien','Phiên học thực tế','clip',()=>can('lich.xem'),'phien'],['km-ngay','Kiểm tra km xe','car',()=>can('lich.nhap'),'kmng'],['dat-lich','Phát hành & đặt ca','calplus',()=>canAny('datlich','lich.nhap'),'dat'],['nghi','Nghỉ làm','calx',()=>canNghiAny(),'nghi'],['hoc-vien','Học viên','stu',()=>can('hv.xem')],['dot','Đợt hồ sơ','layers',()=>can('hv.xem')],['diem-gv','Chấm điểm GV','star',()=>kpiCan()],['giao-vien','Giáo viên','gv',()=>can('gvxe')],['xe','Xe tập lái','car',()=>can('gvxe')],['cham-cong','Chấm công','clock',()=>can('cc')]]],
  ['Kinh doanh',[['khach','Khách tiềm năng','funnel',()=>can('kd'),'khach'],['dich-vu','Dịch vụ lẻ','tagi',()=>dvView()],['ctv','Cộng tác viên','hand',()=>can('kd')],['bao-cao-kd','Báo cáo kinh doanh','chart',()=>can('kd.bc')]]],
  ['Kế toán',[['so','Sổ thu chi','book',()=>canAny('so.xem','thu.lap','chi.lap'),'so'],['cong-no','Công nợ học phí','debt',()=>canAny('so.xem','thu.lap')],['luong','Bảng lương','wallet',()=>can('luong')],['tam-ung','Quỹ tạm ứng GV','cash',()=>canAny('tu.duyet','so.xem'),'tu'],['bao-cao','Báo cáo tài chính','pie',()=>can('so.xem')]]],
  ['Quản trị',[['tai-san','Tài sản & chi phí cố định','build',()=>can('loinhuan')],['phan-quyen','Phân quyền','key',()=>can('phanquyen')],['cai-dat','Cài đặt','gear',()=>can('phanquyen')]]]];
@@ -584,6 +584,7 @@ fill(){
  $('#k').innerHTML=kpis(k);
  drawGantt();
  const todo=[],cn=counts();
+if(can('lich.nhap')){const t_=TODAY(),mk=kmCheck(t_).filter(r=>r.miss&&r.first<=new Date().toTimeString().slice(0,5));if(mk.length)todo.push(['r',`${mk.length} giáo viên chưa nhập km xe hôm nay`,mk.map(r=>nm('gv',r.tid)).slice(0,4).join(', ')+(mk.length>4?'…':''),`<button class="btn s" data-act="goKm">Xem</button>`])}
  if(cn.phien)todo.push(['r',`${cn.phien} phiên chờ xác nhận`,'Kiểm tra rồi xác nhận để cộng giờ',`<button class="btn s" data-act="goPend">Xem</button>`]);
  if(can('chi.duyet')){const n=L('thuchi').filter(x=>x.type==='out'&&x.status==='cho');if(n.length)todo.push(['r',`${n.length} phiếu chi chờ bạn duyệt`,mshort(sum(n,x=>x.amount))+' đồng',`<button class="btn s" data-act="goSo">Duyệt</button>`])}
  if(can('so.xn')){const a=L('thuchi').filter(x=>x.type==='in'&&x.status==='cho'),b=L('thuchi').filter(x=>x.type==='out'&&x.status==='duyet');if(a.length)todo.push(['',`${a.length} phiếu thu chờ xác nhận tiền về`,mshort(sum(a,x=>x.amount))+' đồng',`<button class="btn s" data-act="goSo">Xem</button>`]);if(b.length)todo.push(['',`${b.length} phiếu chi đã duyệt, chờ chi`,mshort(sum(b,x=>x.amount))+' đồng',`<button class="btn s" data-act="goSo">Xem</button>`])}
@@ -1264,6 +1265,26 @@ fill(){const ur=perR('tu');$('#uper').innerHTML=perBar('tu');const ul=perLbl('tu
  $('#ub').innerHTML=gs.length?`<table class="stack"><thead><tr><th>Giáo viên</th><th class="n">Đã nhận ứng</th><th class="n">Chi đã duyệt</th><th class="n">Đã nộp lại</th><th class="n">Đang giữ</th><th class="n">Chi chờ duyệt</th><th></th></tr></thead><tbody>`+gs.map(({g,f,noInv})=>`<tr><td data-l="Giáo viên"><b>${esc(g.name)}</b>${noInv?`<div class="red sm">${noInv} khoản không hoá đơn trong kỳ</div>`:''}</td><td class="n" data-l="Đã nhận ứng">${money(f.ung)}</td><td class="n" data-l="Chi đã duyệt">${money(f.chi)}</td><td class="n" data-l="Đã nộp lại">${f.hoan?money(f.hoan):'—'}</td><td class="n ${f.bal<0?'red':''}" data-l="Đang giữ"><b>${money(f.bal)}</b>${f.bal<0?'<div class="sm">trung tâm nợ GV</div>':''}</td><td class="n" data-l="Chi chờ duyệt">${f.pendC?money(f.pendC):'—'}</td><td data-l=""><div class="acts">${can('tu.duyet')&&f.bal<0?B('tuBack','Hoàn tiền cho GV',g.id,'n'):''}</div></td></tr>`).join('')+'</tbody></table>':'<p class="muted">Chưa có giáo viên nào nhận tạm ứng.</p>';
  {const fr=fuelRows(ur);$('#uf').innerHTML=fr.length?`<table class="stack"><thead><tr><th>Xe</th><th class="n">Lần đổ</th><th class="n">Số lít</th><th class="n">Tiền</th><th class="n">Km chạy (phiên đã xác nhận)</th><th class="n">Lít / 100 km</th></tr></thead><tbody>`+fr.map(r=>`<tr><td data-l="Xe"><b>${esc(r.c.plate)}</b></td><td class="n" data-l="Lần đổ">${r.n}</td><td class="n" data-l="Số lít">${r.lit?nf.format(+r.lit.toFixed(1)):'—'}</td><td class="n" data-l="Tiền">${money(r.tien)}</td><td class="n" data-l="Km chạy">${nf.format(+r.km.toFixed(1))}</td><td class="n" data-l="Lít / 100 km"><b>${r.l100?nf.format(+r.l100.toFixed(1)):'—'}</b></td></tr>`).join('')+'</tbody></table><p class="sm muted" style="margin:8px 0 0">Chỉ tính các phiếu xăng đã duyệt có ghi số lít và xe. Km chạy lấy từ phiên đường trường và treo DAT đã xác nhận, chưa gồm km chạy sa hình.</p>':'<p class="muted">Chưa có phiếu xăng đã duyệt có ghi xe trong kỳ.</p>'}
  $('#uh').innerHTML=tuRows(all.filter(x=>x.status!=='cho'&&bInR(x.date,ur)).sort((a,b)=>(b.okAt||b.at||0)-(a.okAt||a.at||0)).slice(0,200),true);
+}};
+
+
+/* ---------- Kiểm tra km xe hàng ngày ---------- */
+function kmCheck(d){
+ const ls=L('lich').filter(l=>l.date===d&&l.status!=='x'&&l.teacherId&&l.vehicleId&&(l.studentId||derive().link[l.id]));
+ const ps=L('phien').filter(p=>p.date===d&&p.status!=='x'&&p.teacherId&&p.vehicleId);
+ const km=L('xekm').filter(k=>k.date===d),pair={};
+ for(const x of[...ls,...ps]){const key=x.teacherId+'|'+x.vehicleId;const r=pair[key]=pair[key]||{tid:x.teacherId,vid:x.vehicleId,first:'99:99',n:0};r.n+=x.start?1:0;if(x.start&&x.start<r.first)r.first=x.start}
+ const rows=Object.values(pair).map(r=>{const k=km.filter(z=>z.vehicleId===r.vid).sort((a,b)=>(a.at||0)-(b.at||0))[0];return{...r,k}});
+ const byT={};for(const r of rows)(byT[r.tid]=byT[r.tid]||[]).push(r);
+ return Object.entries(byT).map(([tid,cars])=>({tid,cars,miss:cars.filter(c=>!c.k).length,first:cars.reduce((a,c)=>c.first<a?c.first:a,'99:99')})).sort((a,b)=>(b.miss>0)-(a.miss>0)||a.first.localeCompare(b.first));
+}
+V['km-ngay']={shell:()=>H('Kiểm tra km xe hàng ngày','','Giáo viên có ca dạy phải nhập km xe đầu ngày. Bảng tính theo từng xe giáo viên dạy trong ngày; xe đã có người nhập km trong ngày là đạt.')+`<div class="tools"><div class="pern"><button class="btn s" data-act="kmdS" data-k="-1" aria-label="Ngày trước">‹</button><b id="kmdl"></b><button class="btn s" data-act="kmdS" data-k="1" aria-label="Ngày sau">›</button><button class="btn s" data-act="kmdT">Hôm nay</button></div></div><div class="kpis" id="kmk"></div><section class="panel" style="padding:6px 10px"><div id="kml"></div></section>`,
+fill(){
+ const d=U.kmd||(U.kmd=TODAY()),rs=kmCheck(d),miss=rs.filter(r=>r.miss);
+ $('#kmdl').textContent=fdl(d);
+ $('#kmk').innerHTML=kpis([[miss.length?'r':'g','Chưa nhập km',miss.length+' giáo viên',miss.length?`${sum(miss,r=>r.miss)} xe`:'đủ hết'],['','Đã nhập',(rs.length-miss.length)+' giáo viên'],['','Giáo viên có ca',rs.length]]);
+ $('#kml').innerHTML=rs.length?`<table class="stack"><thead><tr><th>Giáo viên</th><th>Xe · ca đầu</th><th>Km đầu ngày</th><th></th></tr></thead><tbody>`+rs.map(r=>{const g=S.gv.get(r.tid),ph=String(g?.phone||'').replace(/[^\d+]/g,'');
+  return r.cars.map((c,i)=>`<tr>${i===0?`<td data-l="Giáo viên" rowspan="${r.cars.length}"><b>${esc(g?.name||'?')}</b>${r.miss?` ${tag('x','Chưa nhập')}`:` ${tag('ok','Đủ')}`}</td>`:''}<td data-l="Xe · ca đầu"><b>${esc(nm('xe',c.vid,'plate'))}</b> <span class="muted sm">${c.first!=='99:99'?'ca đầu '+esc(c.first):''}</span></td><td data-l="Km đầu ngày">${c.k?`<span class="okc"><b>${nf.format(c.k.km)}</b></span> <span class="muted sm">${c.k.at?new Date(c.k.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):''}${c.k.by?' · '+esc(who(c.k.by)):''}</span>`:'<span class="red"><b>Chưa nhập</b></span>'}</td>${i===0?`<td data-l="" rowspan="${r.cars.length}"><div class="acts">${r.miss&&ph?`<a class="btn s" href="tel:${esc(ph)}">Gọi</a><a class="btn s" href="https://zalo.me/${esc(ph.replace(/^\+84/,'0'))}" target="_blank" rel="noopener">Zalo</a>`:''}${r.miss&&can('gvxe')?B('kmFor','Nhập hộ',c.vid):''}</div></td>`:''}</tr>`).join('')}).join('')+'</tbody></table>':'<p class="empty">Ngày này không có giáo viên nào có ca dạy.</p>';
 }};
 
 /* ---------- Tính phiên từ 2 ảnh DAT đầu & cuối ngày (riêng Chủ) ---------- */
@@ -2295,6 +2316,7 @@ document.addEventListener('click',async e=>{
   case'kst':U.kst=U.kst===el.dataset.k?'all':el.dataset.k;fill();break;
   case'stab':U.stab=el.dataset.k;fill();break;
   case'cnf':U.cnf=el.dataset.k;fill();break;
+  case'kmdS':U.kmd=addD(U.kmd||TODAY(),+el.dataset.k);fill();break;case'kmdT':U.kmd=TODAY();fill();break;case'kmFor':formKm(id);break;case'goKm':U.kmd=TODAY();location.hash='km-ngay';if(cur()==='km-ngay')route();break;
   case'goPend':U.pst='pend';U.pm=MONTH();location.hash='phien';if(cur()==='phien')route();break;
   case'goSo':U.stab='todo';location.hash='so';if(cur()==='so')route();break;
   case'go':location.hash=el.dataset.h;break;
