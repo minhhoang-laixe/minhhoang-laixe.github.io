@@ -322,8 +322,8 @@ const NHOM={mh:'Minh Hoàng (MH)',hcc:'Huy Chôm Chôm (HCC)',cu:'Học viên c�
 const NHPRE={mh:'MH',hcc:'HCC',cu:'CU-'};
 const nhomOf=h=>h.nhom||(/^MH/i.test(h.code)?'mh':/^HCC/i.test(h.code)?'hcc':'cu');
 const nextCode=nh=>{const p=NHPRE[nh]||'MH',re_=new RegExp('^'+p.replace('-','\\-'),'i');const n=Math.max(0,...L('hv').filter(x=>re_.test(x.code)).map(x=>+String(x.code).replace(/\D/g,'')||0));return p+String(n+1).padStart(4,'0')};
-const HVST={study:'Đang học',pause:'Tạm dừng',exam:'Chờ thi',done:'Đã tốt nghiệp',cancel:'Huỷ hồ sơ'};
-const HVCLS={study:'',pause:'g',exam:'pend',done:'ok',cancel:'x'};
+const HVST={study:'Đang học',pause:'Tạm dừng',exam:'Chờ thi',done:'Đã tốt nghiệp',pass:'Đã thi đỗ',cancel:'Huỷ hồ sơ'};
+const HVCLS={study:'',pause:'g',exam:'pend',done:'ok',pass:'ok',cancel:'x'};
 const GEAR={manual:'Số sàn',auto:'Số tự động'};
 const SRC={fb:'Facebook',threads:'Threads',zalo:'Zalo',tiktok:'TikTok',google:'Google / Website',gt:'Người quen giới thiệu',ctv:'Cộng tác viên',walkin:'Khách tự đến',khac:'Khác'};
 const LST={moi:'Mới',lienhe:'Đã liên hệ',tuvan:'Đã tư vấn',hen:'Hẹn đóng tiền',chot:'Đã đăng ký',mat:'Không đăng ký'};
@@ -905,9 +905,9 @@ const MQM=matchMedia('(max-width:640px)');MQM.addEventListener?.('change',()=>{i
 const dotEdit=()=>canAny('hv.nhap','hv.daotao');
 const dotList=()=>L('dot').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.name).localeCompare(String(b.name),'vi',{numeric:true}));
 function dotOfHv(id){for(const d of S.dot.values())if((d.hvIds||[]).includes(id))return d;return null}
-function hvOk(h){return h.status==='exam'||h.status==='done'||(h.status==='study'&&progress(h).done)}
+function hvOk(h){return h.status==='exam'||h.status==='done'||h.status==='pass'||(h.status==='study'&&progress(h).done)}
 function dotStat(d){const hs=(d.hvIds||[]).map(i=>S.hv.get(i)).filter(h=>h&&h.status!=='cancel');
- return{hs,n:hs.length,ok:hs.filter(hvOk).length,exam:hs.filter(h=>h.status==='exam').length,grad:hs.filter(h=>h.status==='done').length,ready:hs.filter(h=>h.status==='study'&&progress(h).done).length,pause:hs.filter(h=>h.status==='pause').length,noGv:hs.filter(h=>h.status==='study'&&!h.teacherId).length}}
+ return{hs,n:hs.length,ok:hs.filter(hvOk).length,exam:hs.filter(h=>h.status==='exam').length,grad:hs.filter(h=>h.status==='done'||h.status==='pass').length,ready:hs.filter(h=>h.status==='study'&&progress(h).done).length,pause:hs.filter(h=>h.status==='pause').length,noGv:hs.filter(h=>h.status==='study'&&!h.teacherId).length}}
 function dotLeft(d){if(!d.date)return'';const n=Math.round((pd(d.date)-pd(TODAY()))/864e5);return n>0?`còn ${n} ngày`:n===0?'hôm nay':`đã qua ${-n} ngày`}
 function hvRow(h){const pr=progress(h),pc=Math.round(pr.pct*100);
  return`<div class="hvr" data-act="openH" data-id="${esc(h.id)}"><div class="a"><b>${esc(h.name)}</b>${tag(HVCLS[h.status],HVST[h.status]||'')}</div><div class="m">${esc(h.code)} · ${esc(h.license)} · ${h.teacherId?'GV '+esc(nm('gv',h.teacherId)):'<span class="red">Chưa có GV</span>'}</div>${h.status==='study'||h.status==='pause'?`<div class="p"><div class="prog"><i class="${pr.done?'full':''}" style="width:${pc}%"></i></div><span>${pc}%</span></div><div class="s ${pr.done?'okc':'muted'}">${pr.done?'Đủ điều kiện thi':esc(pr.miss.slice(0,2).join(' · '))}</div>`:''}</div>`}
@@ -940,7 +940,7 @@ function formDot(id){const d=id?S.dot.get(id):null,sel=new Set(d?.hvIds||[]);
    await save('dot',nid,rec);U.dopen=U.dopen||{};U.dopen[nid]=true;toast(`Đã lưu ${rec.name} · ${sel.size} học viên`)},
   onDel:d&&dotEdit()?async()=>{await delWithUndo('dot',id,d.name||'đợt')}:null});
  const draw=()=>{const q=norm($('#dpq').value),cen=$('#dpc').checked?norm(frm.elements.center.value):'',only=$('#dps').checked;
-  let hs=L('hv').filter(h=>(sel.has(h.id)||(h.status!=='cancel'&&h.status!=='done'))&&(!q||norm(h.name+' '+h.code+' '+(h.phone||'')).includes(q))&&(!cen||norm(h.center||'')===cen)&&(!only||sel.has(h.id)));
+  let hs=L('hv').filter(h=>(sel.has(h.id)||(h.status!=='cancel'&&h.status!=='done'&&h.status!=='pass'))&&(!q||norm(h.name+' '+h.code+' '+(h.phone||'')).includes(q))&&(!cen||norm(h.center||'')===cen)&&(!only||sel.has(h.id)));
   hs.sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||String(a.code).localeCompare(String(b.code),'vi',{numeric:true}));
   const more=hs.length-80;hs=hs.slice(0,80);
   $('#dpn').textContent=`· đã chọn ${sel.size}`;
@@ -1844,7 +1844,7 @@ function openForm({title,fields,val={},onSave,onDel,extra='',top='',onInput,wide
 function ask(title,label,onOk,extra=''){openForm({title,fields:[{k:'why',l:label,r:1,w:1}],extra,saveLabel:'Đồng ý',onSave:o=>onOk(o.why)})}
 function toast(msg,undo){const box=$('#toastBox');box.innerHTML=`<div class="toast"><span>${esc(msg)}</span>${undo?'<button id="undo">Hoàn tác</button>':''}</div>`;if(undo)$('#undo').onclick=()=>{undo();box.innerHTML=''};clearTimeout(toast.t);toast.t=setTimeout(()=>box.innerHTML='',undo?7000:3500)}
 async function delWithUndo(col,id,label){const old=await del(col,id);if(old)toast(`Đã xoá ${label}`,()=>save(col,id,old))}
-const opts=(col,f='name',empty)=>()=>[...(empty?[['',empty]]:[]),...L(col).filter(x=>!['off','done','cancel'].includes(x.status)).sort((a,b)=>String(a[f]).localeCompare(String(b[f]),'vi')).map(x=>[x.id,col==='hv'?`${x.code} · ${x.name}`:x[f]])];
+const opts=(col,f='name',empty)=>()=>[...(empty?[['',empty]]:[]),...L(col).filter(x=>!['off','done','pass','cancel'].includes(x.status)).sort((a,b)=>String(a[f]).localeCompare(String(b[f]),'vi')).map(x=>[x.id,col==='hv'?`${x.code} · ${x.name}`:x[f]])];
 const optsKeep=(col,f,cur_,empty)=>()=>{const o=opts(col,f,empty)();if(cur_&&!o.some(x=>x[0]===cur_)&&S[col].get(cur_))o.push([cur_,S[col].get(cur_)[f]]);return o};
 const log=(o,a)=>[...(o.log||[]),{t:Date.now(),a,by:meId()}].slice(-15);
 
