@@ -664,7 +664,7 @@ fill(){
 }};
 function lichTable(list,withDate){
  return`<table class="stack"><thead><tr>${withDate?'<th>Ngày</th>':''}<th>Giờ</th><th>Học viên</th><th>Nội dung</th><th>Giáo viên · Xe</th><th>Tình trạng</th><th></th></tr></thead><tbody>`+list.map(l=>{const s=lstate(l);
-  return`<tr>${withDate?`<td data-l="Ngày" class="nw">${fd(l.date)}</td>`:''}<td data-l="Giờ" class="nw"><b>${esc(l.start)}–${esc(l.end)}</b></td><td data-l="Học viên">${l.studentId?esc(nm('hv',l.studentId))+` <span class="muted sm">${esc(nm('hv',l.studentId,'code'))}</span>`:'<span class="muted">Ca mở</span>'}${l.open?' <span class="tag g">phát hành</span>':''}${l.src==='book'?' <span class="tag">đặt trước</span>':''}</td>
+  return`<tr>${withDate?`<td data-l="Ngày" class="nw">${fd(l.date)}</td>`:''}<td data-l="Giờ" class="nw"><b>${esc(l.start)}–${esc(l.end)}</b></td><td data-l="Học viên">${l.studentId?esc(nm('hv',l.studentId))+` <span class="muted sm">${esc(nm('hv',l.studentId,'code'))}</span>${S.hv.get(l.studentId)?.phone?` <a class="sm" href="tel:${esc(String(S.hv.get(l.studentId).phone).replace(/[^\d+]/g,''))}">${esc(S.hv.get(l.studentId).phone)}</a>`:''}`:'<span class="muted">Ca mở</span>'}${l.open?' <span class="tag g">phát hành</span>':''}${l.src==='book'?' <span class="tag">đặt trước</span>':''}</td>
   <td data-l="Nội dung">${esc(LTYPE[l.type]||'')}</td><td data-l="GV · Xe">${esc(nm('gv',l.teacherId))} · ${esc(nm('xe',l.vehicleId,'plate'))}</td><td data-l="Tình trạng">${tag(LTAG[s],LS[s])}</td><td data-l=""><div class="acts">${lActs(l,s)}</div></td></tr>`}).join('')+'</tbody></table>';
 }
 function lActs(l,s){
@@ -1920,6 +1920,7 @@ function enterL(id){const l=S.lich.get(id);if(!l)return;const lk=derive().link[i
  const lockT=can('lich.nhap')?'':myTeacher();formP({},{scheduleId:id,studentId:l.studentId,teacherId:l.teacherId,vehicleId:l.vehicleId,date:l.date,start:l.start,end:l.end,kind:l.type},lockT||undefined)}
 
 /* ---------- Ca làm việc ---------- */
+function hvPhoneLine(hid){const h=S.hv.get(hid);if(!h)return'';const ph=String(h.phone||'').trim(),d=ph.replace(/[^\d+]/g,'');return`<div class="note" style="margin-top:12px"><b>${esc(h.name)}</b> · ${esc(h.code||'')}${ph?` · ĐT <a href="tel:${esc(d)}"><b>${esc(ph)}</b></a> · <a href="https://zalo.me/${esc(d.replace(/^\+84/,'0'))}" target="_blank" rel="noopener">Zalo</a>`:' · <span class="muted">chưa có số điện thoại</span>'}</div>`}
 function formL(l={},preset={}){
  const isNew=!l.id,edit=can('lich.nhap'),v={date:U.lday||TODAY(),start:'07:00',end:'09:00',type:'basic',open:false,...preset,...l};
  const s=isNew?'':lstate(l),lk=derive().link[l.id];
@@ -1938,6 +1939,7 @@ function formL(l={},preset={}){
   {k:'type',l:'Nội dung',t:'sel',o:Object.entries(LTYPE),ro:!edit},{k:'date',l:'Ngày',t:'date',r:1,ro:!edit},{k:'start',l:'Bắt đầu',t:'time',r:1,ro:!edit},{k:'end',l:'Kết thúc',t:'time',r:1,ro:!edit},
   {k:'open',l:'Phát hành cho học viên đặt trước',t:'chk',w:1,ro:!edit},{k:'note',l:'Ghi chú',t:'area',w:1,ro:!edit}],
   noSave:!edit||l.status==='x',
+  top:isNew?'':hvPhoneLine(l.studentId).replace('margin-top:12px','margin:0 0 12px'),
   extra:(isNew?'':`<p style="margin:12px 0 6px">${tag(LTAG[s],LS[s])}${l.src==='book'?' '+tag('','Học viên đặt trước'):''}${l.noshow?` <span class="sm red">Không đến: ${l.noshow.fine?'phạt '+money(l.noshow.fine)+(l.noshow.paid?' (đã đóng)':' (chưa đóng)'):'trừ '+hm(l.noshow.min)+' sa hình'}</span>`:''}${l.reason?` <span class="sm muted">Lý do huỷ: ${esc(l.reason)}</span>`:''}</p>`)+(acts.length?`<div class="acts" style="justify-content:flex-start">${acts.join('')}</div>`:'')+(l.log?.length?`<details style="margin-top:12px"><summary class="muted sm">Lịch sử (${l.log.length})</summary>${l.log.slice().reverse().map(x=>`<div class="sm muted">${new Date(x.t).toLocaleString('vi-VN')} · ${esc(x.a)} · ${esc(who(x.by))}</div>`).join('')}</details>`:''),
   onInput(o){
    const m=lmin(o),cl=clashL(o,l.id),xe=S.xe.get(o.vehicleId);let n=`<div class="note">Ca dài <b>${hm(m)}</b>${o.studentId?'':' · chưa có học viên (ca mở)'}</div>`;
