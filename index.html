@@ -1324,7 +1324,7 @@ async function datRead(){
   if(r.km<0||r.m<0){st.innerHTML='<span class="red">Số cuối ngày nhỏ hơn đầu ngày: kiểm tra lại hai ảnh có đúng thứ tự và cùng một học viên không.</span>';return}
   const set=(k,v)=>{if(frm.elements[k])frm.elements[k].value=v};
   if(frm.elements.kind.value==='dat'){set('datMin',r.m);set('datKm',r.km);set('datNight',r.ni);set('datAt',r.at)}
-  else{if(frm.elements.kind.value!=='road'){frm.elements.kind.value='road';frm.dispatchEvent(new Event('input'))}set('km',r.km);set('night',r.ni);set('at',r.at);const ctr=frm.elements.counter?.checked;const hhmm=v=>`${pad(Math.floor(v/60)%24)}:${pad(v%60)}`;
+  else{if(frm.elements.kind.value!=='road'){frm.elements.kind.value='road';frm.dispatchEvent(new Event('input'))}{const a0=Math.round((kn(DRES?.raw?.s?.km)||0)*10)/10;set('kmA',a0);set('kmB',Math.round((a0+r.km)*10)/10)}set('night',r.ni);set('at',r.at);const ctr=frm.elements.counter?.checked;const hhmm=v=>`${pad(Math.floor(v/60)%24)}:${pad(v%60)}`;
    if(ctr){set('start',hhmm(r.b.m));set('brk',0);set('end',hhmm(r.b.m+r.m))}else{const st0=tm(frm.elements.start.value||'07:00'),en=st0+r.m+(+frm.elements.brk.value||0);set('end',hhmm(en))}}
   const bad=[R.s,R.e].filter(x=>x.docRo===false).map(x=>x.ghiChu).filter(Boolean);
   st.innerHTML=`<div class="dres"><div class="drg"><div><span>Quãng đường</span><b>${nf.format(r.km)} km</b></div><div><span>Thời gian</span><b>${hm(r.m)}</b></div><div><span>Giờ đêm</span><b>${hm(r.ni)}</b></div><div><span>Giờ AT</span><b>${hm(r.at)}</b></div></div></div>`+(bad.length||R.s.docRo===false||R.e.docRo===false?`<div class="note w">Ảnh chưa rõ, kiểm tra kỹ: ${esc(bad.join('; ')||'một số ô')}</div>`:'')+(r.curE?'<div class="note w">Ảnh cuối ngày chụp khi phiên vẫn đang chạy: chỉ tính đến lúc chụp.</div>':'')+'<div class="note">Đã điền vào phiên. Kiểm tra lại rồi bấm gửi.</div>';
@@ -1876,8 +1876,9 @@ function schedCands(tid,curP){
   .sort((a,b)=>b.date.localeCompare(a.date)||tm(b.start)-tm(a.start));
 }
 function candLabel(l){const p=derive().link[l.id];return`${fd(l.date)} ${l.start}–${l.end} · ${LTYPE[l.type]} · ${l.studentId?nm('hv',l.studentId):'Ca mở'}${p&&p.status==='plan'?' · đã có nháp':''}`}
+const kmOf=(o,p={})=>{const a=o.kmA,b=o.kmB;if(a!==''&&a!=null&&b!==''&&b!=null)return Math.round(((+b)-(+a))*10)/10;return +p.km||0};
 function formP(p={},preset={},teacherLock){formP.lk=undefined;
- const isNew=!p.id;const v={date:TODAY(),start:'07:00',end:'09:00',brk:0,kind:'basic',km:'',night:0,at:0,datMin:'',datKm:'',datNight:0,datAt:0,scheduleId:'',...preset,...p};
+ const isNew=!p.id;const v={date:TODAY(),start:'07:00',end:'09:00',brk:0,kind:'basic',km:'',kmA:'',kmB:'',night:0,at:0,datMin:'',datKm:'',datNight:0,datAt:0,scheduleId:'',...preset,...p};
  if(p.id)v.kind=pkind(p);v.counter=p.id?isCounter(p):(preset.counter??v.kind==='road');
  const mineOnly=!!teacherLock||(!can('lich.nhap')&&p.teacherId===myTeacher());
  const lockT=teacherLock||(mineOnly?p.teacherId:'');
@@ -1888,7 +1889,7 @@ function formP(p={},preset={},teacherLock){formP.lk=undefined;
   fields:[{h:'Ca trong lịch làm việc'},{k:'scheduleId',l:'Liên kết ca đã xếp',t:'sel',o:candOpts,w:1,ro:locked},
    {h:'Phiên học'},{k:'studentId',l:'Học viên',t:'combo',o:hvOpts(v.studentId),r:1,w:1,ro:locked},{k:'teacherId',l:'Giáo viên',t:'sel',o:optsKeep('gv','name',v.teacherId,'— Chọn —'),r:1,ro:locked||!!lockT},{k:'vehicleId',l:'Xe',t:'sel',o:optsKeep('xe','plate',v.vehicleId,'— Chọn —'),r:1,ro:locked},
    {k:'kind',l:'Nội dung',t:'sel',o:Object.entries(LTYPE),ro:locked},{k:'date',l:'Ngày',t:'date',r:1,ro:locked},{k:'start',l:'Bắt đầu',t:'time',r:1,ro:locked},{k:'end',l:'Kết thúc',t:'time',r:1,ro:locked},{k:'counter',l:'Giờ theo bộ đếm DAT (số đầu–cuối, không phải giờ đồng hồ)',t:'chk',w:1,ro:locked},
-   {k:'brk',l:'Nghỉ giữa giờ (phút)',t:'number',ro:locked},{k:'km',l:'Km xe chạy',t:'number',ro:locked},{k:'night',l:'Giờ đêm (phút)',t:'number',ro:locked},{k:'at',l:'Giờ AT (phút)',t:'number',ro:locked},
+   {k:'brk',l:'Nghỉ giữa giờ (phút)',t:'number',ro:locked},{k:'kmA',l:'Km đầu',t:'number',ro:locked},{k:'kmB',l:'Km cuối',t:'number',ro:locked},{k:'night',l:'Giờ đêm (phút)',t:'number',ro:locked},{k:'at',l:'Giờ AT (phút)',t:'number',ro:locked},
    {h:'Phần treo DAT (chỉ cộng cho học viên, không tính công giáo viên)',cls:'datf'},{k:'datMin',l:'Thời gian treo DAT (phút)',t:'number',cls:'datf',ro:locked},{k:'datKm',l:'Km DAT',t:'number',cls:'datf',ro:locked},{k:'datNight',l:'DAT: giờ đêm (phút)',t:'number',cls:'datf',ro:locked},{k:'datAt',l:'DAT: giờ AT (phút)',t:'number',cls:'datf',ro:locked},
    {k:'note',l:'Ghi chú',t:'area',w:1,ro:locked}],
   noSave:locked,buttons:locked?'':`<button class="btn" data-v="plan">Lưu nháp</button>`,saveLabel:'Gửi xác nhận',
@@ -1903,7 +1904,8 @@ function formP(p={},preset={},teacherLock){formP.lk=undefined;
    if(isNew&&o.kind!==formP.lk){if(formP.lk!==undefined&&frm.elements.counter){frm.elements.counter.checked=o.kind==='road';o.counter=o.kind==='road'}formP.lk=o.kind}
    const dat=o.kind==='dat';frm.querySelectorAll('.datf').forEach(e=>e.style.display=dat?'':'none');
    const d=dur(o),l=S.lich.get(o.scheduleId),cl=clash({...o,status:'pend'},p.id),xe=S.xe.get(o.vehicleId),h=S.hv.get(o.studentId);
-   let n=`<div class="note">Giáo viên được tính <b>${hm(d)}</b> ${o.kind==='review'?'ôn tập':o.kind==='road'?'đường trường':'sa hình'}.${h?` Học viên được cộng ${o.kind==='road'?`<b>${hm(d)}</b> đường trường, <b>${nf.format(+o.km||0)} km</b>`:o.kind==='review'?`<b>${hm(d)}</b> ôn tập`:`<b>${hm(d)}</b> sa hình`}${dat?` + treo DAT <b>${hm(+o.datMin||0)}</b>, <b>${nf.format(+o.datKm||0)} km</b> vào đường trường`:''}.`:''}</div>`;
+   let n=`<div class="note">Giáo viên được tính <b>${hm(d)}</b> ${o.kind==='review'?'ôn tập':o.kind==='road'?'đường trường':'sa hình'}.${h?` Học viên được cộng ${o.kind==='road'?`<b>${hm(d)}</b> đường trường, <b>${nf.format(Math.max(0,kmOf(o,p)))} km</b>`:o.kind==='review'?`<b>${hm(d)}</b> ôn tập`:`<b>${hm(d)}</b> sa hình`}${dat?` + treo DAT <b>${hm(+o.datMin||0)}</b>, <b>${nf.format(+o.datKm||0)} km</b> vào đường trường`:''}.`:''}</div>`;
+   {const ka=o.kmA!==''&&o.kmA!=null,kb=o.kmB!==''&&o.kmB!=null,k=kmOf(o,p);if(ka&&kb){if(k<0)n+=`<div class="note x">Km cuối nhỏ hơn km đầu.</div>`;else n+=`<div class="note">Km xe chạy = ${nf.format(+o.kmB)} − ${nf.format(+o.kmA)} = <b>${nf.format(k)} km</b>${k>400?' (kiểm tra lại, số khá lớn)':''}.</div>`}else if(ka!==kb)n+=`<div class="note w">Nhập đủ cả km đầu và km cuối.</div>`;else if(+p.km)n+=`<div class="note">Phiên cũ ghi ${nf.format(+p.km)} km (chưa có km đầu, cuối).</div>`}
    if(!o.scheduleId)n+=`<div class="note w">Phiên lẻ: không có trong lịch làm việc. Ghi rõ lý do ở ghi chú.</div>`;
    if(l&&l.studentId&&o.studentId&&l.studentId!==o.studentId)n+=`<div class="note w">Ca này xếp cho ${esc(nm('hv',l.studentId))}, phiên đang ghi học viên khác.</div>`;
    if(l&&(l.start!==o.start||l.end!==o.end))n+=`<div class="note">Giờ thực tế khác giờ xếp (${l.start}–${l.end}).</div>`;
@@ -1917,6 +1919,7 @@ function formP(p={},preset={},teacherLock){formP.lk=undefined;
    return n},
   async onSave(o,sub){
    const d=dur(o);if(d<=0||d>1440)return'Giờ kết thúc phải sau giờ bắt đầu.';
+   {const ka=o.kmA!==''&&o.kmA!=null,kb=o.kmB!==''&&o.kmB!=null;if(ka!==kb)return'Nhập đủ cả km đầu và km cuối (hoặc bỏ trống cả hai).';if(ka&&+o.kmB<+o.kmA)return'Km cuối phải lớn hơn hoặc bằng km đầu.'}
    if(+o.night>d)return'Giờ đêm không được lớn hơn thời lượng.';if(+o.at>d)return'Giờ AT không được lớn hơn thời lượng.';
    const dat=o.kind==='dat';
    if(dat&&!(+o.datMin>0))return'Nhập thời gian treo DAT.';if(dat&&(+o.datNight>+o.datMin||+o.datAt>+o.datMin))return'Giờ đêm/AT của DAT không vượt thời gian treo DAT.';
@@ -1925,7 +1928,7 @@ function formP(p={},preset={},teacherLock){formP.lk=undefined;
    if(!o.scheduleId&&!o.note)return'Phiên lẻ cần ghi chú lý do (ví dụ: học viên học bù).';
    const status=sub==='plan'?'plan':'pend';
    if(status==='pend'&&clash({...o,status},p.id).length)return'Phiên đang trùng giờ với phiên khác, kiểm tra lại.';
-   const id=p.id||uid('p'),rec={...p,...o,stage:dat?'basic':o.kind,dat,km:+o.km||0,brk:+o.brk||0,night:+o.night||0,at:+o.at||0,datMin:dat?+o.datMin||0:0,datKm:dat?+o.datKm||0:0,datNight:dat?+o.datNight||0:0,datAt:dat?+o.datAt||0:0,counter:!!o.counter,status,by:p.by||meId()};delete rec.kind;
+   const id=p.id||uid('p'),rec={...p,...o,stage:dat?'basic':o.kind,dat,km:kmOf(o,p),kmA:o.kmA===''?'':+o.kmA,kmB:o.kmB===''?'':+o.kmB,brk:+o.brk||0,night:+o.night||0,at:+o.at||0,datMin:dat?+o.datMin||0:0,datKm:dat?+o.datKm||0:0,datNight:dat?+o.datNight||0:0,datAt:dat?+o.datAt||0:0,counter:!!o.counter,status,by:p.by||meId()};delete rec.kind;
    {const er=await datSaveImgs(rec);if(er)return er}
    rec.log=log(p,(isNew?'Nhập phiên':'Sửa')+(status==='pend'?' & gửi xác nhận':' (nháp)'));
    await save('phien',id,rec);toast(status==='pend'?'Đã gửi Điều hành xác nhận':'Đã lưu nháp')},
