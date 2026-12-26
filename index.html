@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Minh Hoàng"><meta name="theme-color" content="#0f2f57"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><link rel="icon" type="image/png" href="favicon.png?v=2"><link rel="manifest" href="manifest.webmanifest">
 <title>Minh Hoàng – Điều hành đào tạo</title>
 <meta name="claude:search" content="Ứng dụng điều hành trung tâm đào tạo lái xe theo phòng ban: lịch xe và phiên học, học viên, khách tiềm năng và cộng tác viên, sổ thu chi với phiếu chờ duyệt, công nợ học phí, lương, báo cáo và bảng phân quyền theo vai trò. Thanh bên xanh navy với điểm nhấn đỏ, dùng tốt trên điện thoại. Giống phần mềm quản lý trường dạy lái hoặc một ERP nhỏ.">
@@ -68,6 +68,22 @@ main{padding:0 var(--g) 100px;max-width:1320px;width:100%}
 .bn a.on{color:#fff;background:#ffffff1c}.bn .c{position:absolute;top:0;right:18%;font-size:10px;padding:0 5px}
 .mtop{display:flex!important}}
 .mtop{display:none;align-items:center;gap:10px;margin:0 calc(-1*var(--g));padding:14px var(--g) 0;background:var(--navy);color:#fff}.mtop img{width:34px;height:26px;object-fit:contain;background:#fff;border-radius:7px;padding:2px}.mtop b{color:#fff;font-weight:600}.mtop span{margin-left:auto;font-size:12px;color:#b9c8de}
+</style>
+<style id="wpst"></style>
+<style>
+/* nền trang chuyển màu, nằm sau banner và các ô */
+.stb{display:none}
+@media(max-width:860px){
+.app{padding-top:env(safe-area-inset-top)}
+.fab{bottom:calc(76px + env(safe-area-inset-bottom))}.toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.stb{display:block;position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--nent,var(--bg));z-index:19}}
+:root.nen{--mut:#525d70}
+:root.nen body{background:var(--nent)}
+:root.nen body::before{content:"";position:fixed;z-index:-1;pointer-events:none;top:0;left:0;right:0;height:100vh;height:100lvh}
+:root.nen .kpi:not(.hero),:root.nen .phd+.kpis .kpi,:root.nen .panel{border-color:#ffffffb3;box-shadow:0 1px 2px #0d1b2e0d,0 6px 20px #0d1b2e12}
+.wptab{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}.wptab button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font-weight:600;color:var(--mut);cursor:pointer}.wptab button.on{background:var(--card);color:var(--hi);box-shadow:0 1px 4px #0d1b2e22}
+.nenv{display:block;height:118px;border-radius:12px;padding:10px;border:1px solid var(--line)}.nenv i{display:block;border-radius:6px;background:#fff;height:22px;box-shadow:0 2px 6px #0d1b2e14}.nenv i:first-child{height:36px;margin-bottom:7px}.nenv span{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 </style>
 <div class="app">
 <aside class="side">
@@ -276,6 +292,7 @@ dialog.wide{width:min(980px,96vw)}dialog::backdrop{background:#0a1220a6}
 
 <dialog id="dlg"></dialog>
 <button class="fab" id="fab" aria-label="Thêm mới">+</button>
+<div class="stb" aria-hidden="true"></div>
 <div id="toastBox"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -375,7 +392,7 @@ function myTeacher(){if(VIEWAS==='gv')return L('gv').find(g=>g.status!=='off')?.
 const can=k=>{const r=role();return r==='chu'||(GRANT[r]||[]).includes(k)};
 const canAny=(...k)=>k.some(can);
 
-let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;D=null;try{applyWp()}catch{}if(needRoute){needRoute=false;route()}else fill();drawNav();names()})}
+let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;D=null;try{applyWp();applyNen()}catch{}if(needRoute){needRoute=false;route()}else fill();drawNav();names()})}
 let needRoute=false;
 function errMsg(e){return e?.code==='permission-denied'?'Bạn chưa có quyền ghi dữ liệu này.':e?.code==='invalid_argument'?'Bạn chưa có quyền ghi dữ liệu này.':e?.code==='quota_exceeded'?'Kho dữ liệu đã đầy.':'Không lưu được, thử lại.'}
 async function save(col,id,obj){
@@ -1804,24 +1821,58 @@ function wpBg(w,ov){ov=ov||curOv();const c=ov.c===''?'':(OVC[ov.c]||w.tint),a=OV
  const side=`linear-gradient(90deg,${hexA(w.tint,.55)} 0%,${hexA(w.tint,.25)} 45%,${hexA(w.tint,0)} 75%)`;
  const tint=c?`linear-gradient(${hexA(c,a)},${hexA(c,a)}),`:'';
  return`${tint}${side},${wpUrl(w)} right center/cover no-repeat,${w.tint}`}
+/* ================= nền trang chuyển màu ================= */
+const okl=h=>{const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},r=f(n>>16&255),g=f(n>>8&255),b=f(n&255),l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),q=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);return[.2104542553*l+.793617785*m-.0040720468*q,1.9779984951*l-2.428592205*m+.4505937099*q,.0259040371*l+.7827717662*m-.808675766*q]};
+const unok=([L,a,b])=>{const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,q=(L-.0894841775*a-1.291485548*b)**3;return'rgb('+[4.0767416621*l-3.3077115913*m+.2309699292*q,-1.2684380046*l+2.6097574011*m-.3413193965*q,-.0041960863*l-.7034186147*m+1.707614701*q].map(v=>{v=Math.min(1,Math.max(0,v));return Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))}).join()+')'};
+const mixok=(a,b,t)=>{const x=okl(a),y=okl(b);return unok(x.map((v,i)=>v+(y[i]-v)*t))};
+/* m: [trên, giữa, dưới]; g: quầng màu [x%, y%, rộng, cao, màu, độ đậm] */
+const NEN=[
+ {id:'sang',name:'Bình minh',m:['#c9dcfb','#f3e6ee','#fdeadb'],g:[[100,6,85,42,'#ffc9b0',.75],[0,30,80,40,'#b3cdfb',.7],[95,72,80,40,'#ffd9bd',.6]]},
+ {id:'trua',name:'Trời trong',m:['#b9dbfb','#dceefb','#eef7f7'],g:[[100,0,85,42,'#a9e3f5',.8],[0,34,80,40,'#b7ccfb',.6],[90,80,85,40,'#c6efe6',.6]]},
+ {id:'chieu',name:'Hoàng hôn',m:['#d5cdf5','#fbdcdc','#fee6d0'],g:[[100,8,85,42,'#ffbfa8',.75],[0,32,80,40,'#cfbdf5',.7],[90,78,85,40,'#ffcfc4',.6]]},
+ {id:'dem',name:'Đêm yên',m:['#bfc6ee','#d9d8f3','#e9ebf8'],g:[[100,4,85,42,'#c8b5f0',.75],[0,36,80,40,'#aebdf0',.65],[90,80,85,40,'#cfd0f6',.7]]},
+ {id:'mh',name:'Xanh Minh Hoàng',m:['#bcd3f3','#dfe9f8','#f6ecec'],g:[[100,0,85,42,'#a9c8f5',.8],[0,38,80,40,'#cfdffa',.6],[100,82,80,36,'#f9cfc9',.65]]},
+ {id:'ngoc',name:'Ngọc lam',m:['#b5e3e4','#d9f1ec','#edf6e9'],g:[[100,2,85,42,'#a7dcf0',.75],[0,34,80,40,'#b6ecd8',.65],[90,80,85,40,'#d8f0c8',.55]]},
+ {id:'khoi',name:'Tím khói',m:['#d6cbf6','#ebdff6','#fbe6f0'],g:[[100,4,85,42,'#f3c4e2',.7],[0,34,80,40,'#c3c5f8',.7],[90,80,85,40,'#f8d3e0',.6]]},
+ {id:'hongdao',name:'Hồng đào',m:['#fbd0d6','#fde2da','#fef0dc'],g:[[100,4,85,42,'#ffcfa8',.75],[0,34,80,40,'#f8c1d8',.65],[90,80,85,40,'#ffe0b0',.6]]},
+];
+const NENA={nhe:.5,vua:.78,dam:1},NENAUTO={id:'tu-dong',name:'Tự đổi theo giờ'},NENOFF={id:'khong',name:'Không dùng nền'};
+const nenPart=()=>{const h=new Date().getHours();return h<5||h>=19?'dem':h<11?'sang':h<16?'trua':'chieu'};
+const curNen=()=>{const k=PREF.nen||cfg().nen;return[NENAUTO,NENOFF,...NEN].find(w=>w.id===k)||NENAUTO};
+const curNenA=()=>PREF.nena||cfg().nena||'vua';
+const nenReal=w=>w.id==='tu-dong'?NEN.find(x=>x.id===nenPart()):w;
+function nenBg(w,al){w=nenReal(w);if(!w.m)return{t:'#f5f7fa',b:'#f5f7fa'};
+ const k=NENA[al]||NENA.vua,B='#f5f7fa',q=c=>mixok(B,c,k),hx=s=>'#'+s.match(/\d+/g).map(v=>(+v).toString(16).padStart(2,'0')).join(''),[a,m,z]=w.m.map(c=>hx(q(c))),st=[];
+ for(let i=0;i<=10;i++){const t=i/10;st.push((t<.5?mixok(a,m,t*2):mixok(m,z,t*2-1))+' '+t*100+'%')}
+ const e=[[0,1],[.2,.88],[.4,.6],[.6,.3],[.8,.08],[1,0]];
+ return{t:a,b:w.g.map(([x,y,rx,ry,c,o])=>`radial-gradient(${rx}% ${ry}% at ${x}% ${y+6}%,${e.map(([p,v])=>hexA(c,(o*k*v).toFixed(3))+' '+p*100+'%').join()})`).join()+`,linear-gradient(180deg,${st.join()})`}}
+let lastNen='';function applyNen(){const w=curNen(),al=curNenA(),k=nenReal(w).id+al;if(k===lastNen)return;lastNen=k;const R=document.documentElement,n=nenBg(w,al);R.classList.toggle('nen',w.id!=='khong');R.style.setProperty('--nent',n.t);$('#wpst').textContent=w.id==='khong'?'':`:root.nen body::before{background:${n.b}}`}
+setInterval(()=>{try{applyNen()}catch{}},60000);
 let PREF={};
 const curWp=()=>WP.find(w=>w.id===(PREF.bg||cfg().bg))||WP[0];
 const curOv=()=>({c:PREF.ovc??cfg().ovc??'',a:PREF.ova||cfg().ova||'nhe'});
 let lastWp='';function applyWp(){const w=curWp(),o=curOv(),k=w.id+o.c+o.a;if(k===lastWp)return;lastWp=k;document.documentElement.style.setProperty('--wp',wpBg(w,o))}
-async function savePref(p){PREF={...PREF,...p};lastWp='';applyWp();
+async function savePref(p){PREF={...PREF,...p};lastWp='';applyWp();applyNen();
  if(mode==='db'&&ME.id){try{await db.doc('data/users/'+ME.id+'/prefs').set({...PREF,upd:Date.now()})}catch(e){toast('Không lưu được lựa chọn')}}
  else{try{localStorage.setItem('mh_pref',JSON.stringify(PREF))}catch{}}}
 const setWp=id=>savePref({bg:id});
+let wpTab='nen';
 function wpGallery(){
  const cur=curWp().id,def=cfg().bg||WP[0].id,o=curOv();
  const tile=w=>`<button class="wpi ${w.id===cur?'on':''}" data-act="setWp" data-k="${w.id}" aria-label="${esc(w.name)}"><span class="wpv" style="background:${wpBg(w,o).replace(/"/g,'&quot;')}"><b>Minh Hoàng</b><small>Chào buổi ${greetPart()}</small></span><span class="wpn">${esc(w.name)}${w.id===def?' <i>mặc định</i>':''}</span></button>`;
  const grps=[...new Set(WP.map(w=>w.grp))];
- openForm({title:'Hình nền',fields:[],noSave:true,wide:true,extra:`<p class="muted sm" style="margin:0 0 12px">Hình nền ở khối đầu trang, chỉ đổi trên tài khoản của bạn.${role()==='chu'?' Bạn có thể đặt làm mặc định cho cả trung tâm.':''}</p>
+ const tabs=`<div class="wptab"><button class="${wpTab==='nen'?'on':''}" data-act="wpTab" data-k="nen">Nền trang</button><button class="${wpTab==='nen'?'':'on'}" data-act="wpTab" data-k="banner">Banner</button></div>`;
+ const defBtn=t=>role()==='chu'&&!VIEWAS?`<div class="acts" style="justify-content:flex-start;margin-top:14px"><button class="btn n" data-act="wpDef">${t}</button></div>`:'';
+ if(wpTab==='nen'){const n=curNen(),al=curNenA(),dn=cfg().nen||NENAUTO.id;
+  openForm({title:'Hình nền',fields:[],noSave:true,wide:true,extra:tabs+`<p class="muted sm" style="margin:0 0 12px">Màu nền phía sau cả trang, không đổi banner. Chỉ áp dụng trên tài khoản của bạn.</p>
+ <h4 class="wph" style="margin-top:0">Độ đậm</h4><div class="chips" style="display:flex;gap:6px;margin-bottom:14px">${Object.keys(NENA).map(k=>`<button class="chip ${al===k?'on':''}" data-act="setNena" data-k="${k}">${{nhe:'Nhẹ',vua:'Vừa',dam:'Đậm'}[k]}</button>`).join('')}</div>
+ <div class="wpg">${[NENAUTO,...NEN,NENOFF].map(w=>`<button class="wpi ${w.id===n.id?'on':''}" data-act="setNen" data-k="${w.id}"><span class="nenv" style="background:${nenBg(w,al).b}"><i></i><span><i></i><i></i></span></span><span class="wpn">${w.name}${w.id===dn?' <i>mặc định</i>':''}</span></button>`).join('')}</div>${defBtn('Đặt nền và banner đang chọn làm mặc định cho cả trung tâm')}`});return}
+ openForm({title:'Hình nền',fields:[],noSave:true,wide:true,extra:tabs+`<p class="muted sm" style="margin:0 0 12px">Hình nền ở khối đầu trang, chỉ đổi trên tài khoản của bạn.${role()==='chu'?' Bạn có thể đặt làm mặc định cho cả trung tâm.':''}</p>
  <h4 class="wph">Phủ màu</h4><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(OVC).map(([k,c])=>`<button class="chip ${o.c===k?'on':''}" data-act="setOvc" data-k="${k}">${k?`<i class="ovd" style="background:${c}"></i>`:''}${k?{navy:'Xanh navy',den:'Đen',do:'Đỏ',xanh:'Xanh dương',la:'Xanh lá',tim:'Tím',cam:'Cam',hong:'Hồng'}[k]:'Không phủ'}</button>`).join('')}</div>
  ${o.c?`<div class="chips" style="display:flex;gap:6px;margin-top:8px">${Object.keys(OVA).map(k=>`<button class="chip ${o.a===k?'on':''}" data-act="setOva" data-k="${k}">${{nhe:'Nhẹ',vua:'Vừa',dam:'Đậm'}[k]}</button>`).join('')}</div>`:''}
  <label class="wpcall">Tên trong lời chào<input id="wpCall" value="${esc(PREF.call??defCall())}" placeholder="VD anh Hoàng"></label>
  ${grps.map(g=>`<h4 class="wph">${g}</h4><div class="wpg">${WP.filter(w=>w.grp===g).map(tile).join('')}</div>`).join('')}
- ${role()==='chu'&&!VIEWAS?`<div class="acts" style="justify-content:flex-start;margin-top:14px"><button class="btn n" data-act="wpDef">Đặt hình & phủ màu đang chọn làm mặc định cho cả trung tâm</button></div>`:''}`});
+ ${role()==='chu'&&!VIEWAS?`<div class="acts" style="justify-content:flex-start;margin-top:14px"><button class="btn n" data-act="wpDef">Đặt nền và banner đang chọn làm mặc định cho cả trung tâm</button></div>`:''}`});
  const ci=$('#wpCall');if(ci)ci.addEventListener('change',()=>{savePref({call:ci.value.trim()});refresh()});
 }
 /* lời chào đầu trang Tổng quan */
@@ -2248,9 +2299,10 @@ document.addEventListener('click',async e=>{
    const grp=NAV.map(([g,it])=>[g,it.filter(v=>v[3]()&&!pri.includes(v[0]))]).filter(x=>x[1].length);
    openForm({title:'Tất cả chức năng',fields:[],noSave:true,extra:grp.map(([g,it])=>`<div class="mg"><h4>${g||'Chung'}</h4><div class="mgrid">${it.map(([k,t,i])=>`<a class="mi ${GC[g]} ${k===c?'on':''}" href="#${k}" data-act="close"><span>${ico(i,22)}</span>${t.replace(' & chi phí cố định','').replace('Báo cáo kinh doanh','Báo cáo KD').replace('Báo cáo tài chính','Báo cáo tài chính').replace('Phát hành & đặt ca','Đặt ca').replace('Phiên học thực tế','Phiên học').replace('Công nợ học phí','Công nợ')}</a>`).join('')}</div></div>`).join('')+`<div class="mg"><h4>Cá nhân</h4><div class="mgrid"><button class="mi n" data-act="wp"><span>${ico('img',22)}</span>Hình nền</button><button class="mi b" data-act="pwd"><span>${ico('key',22)}</span>Mật khẩu</button><button class="mi o" data-act="logout"><span>${ico('me',22)}</span>Đăng xuất</button></div></div>${ME.owner||mode==='local'?`<label class="muted sm" style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="display:flex;gap:6px;align-items:center;white-space:nowrap">${ico('eye',18)} Xem thử như</span><select id="viewas2">${Object.entries(ROLES).map(([k,t])=>`<option value="${k}" ${(VIEWAS||'chu')===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}`});dlg.classList.add('sheet');break}
   case'exitView':VIEWAS='';route();break;
-  case'wp':wpGallery();break;case'setOvc':await savePref({ovc:el.dataset.k});wpGallery();break;case'setOva':await savePref({ova:el.dataset.k});wpGallery();break;
+  case'wp':wpTab='nen';wpGallery();break;case'wpTab':wpTab=el.dataset.k;wpGallery();break;case'setNena':await savePref({nena:el.dataset.k});wpGallery();break;
+  case'setNen':await savePref({nen:el.dataset.k});document.querySelectorAll('.wpi').forEach(b=>b.classList.toggle('on',b.dataset.k===el.dataset.k));break;case'setOvc':await savePref({ovc:el.dataset.k});wpGallery();break;case'setOva':await savePref({ova:el.dataset.k});wpGallery();break;
   case'setWp':await setWp(el.dataset.k);document.querySelectorAll('.wpi').forEach(b=>b.classList.toggle('on',b.dataset.k===el.dataset.k));break;
-  case'wpDef':await saveCfg({...(S.cfg||{}),bg:curWp().id,ovc:curOv().c,ova:curOv().a});toast('Đã đặt hình nền mặc định cho cả trung tâm');dlg.close();break;
+  case'wpDef':await saveCfg({...(S.cfg||{}),bg:curWp().id,ovc:curOv().c,ova:curOv().a,nen:curNen().id,nena:curNenA()});toast('Đã đặt hình nền mặc định cho cả trung tâm');dlg.close();break;
   case'newP':formP();break;
   case'newPfor':formP({},{studentId:id,teacherId:S.hv.get(id)?.teacherId||'',date:TODAY()});break;
   case'newL':formL();break;case'openL':formL(S.lich.get(id));break;
