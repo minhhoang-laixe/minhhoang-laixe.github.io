@@ -78,6 +78,87 @@ service cloud.firestore {
     match /kpiloi/{id} { allow read, write: if isRole(['ql', 'dh']); }
     match /anh/{id} { allow read: if role() == 'chu' || isRole(['ql', 'kt']) || (anyRole() && resource.data.by == request.auth.uid); allow create: if anyRole() && request.resource.data.by == request.auth.uid && request.resource.data.d.size() < 900000; allow update, delete: if role() == 'chu'; }
 
+    // ===== Học viên tự đặt ca (đăng nhập ẩn danh + link riêng + đúng số điện thoại) =====
+    function hvSes() { return get(/databases/$(database)/documents/phienlk/$(request.auth.uid)).data; }
+    function hvLk()  { return get(/databases/$(database)/documents/linkdat/$(hvSes().tk)).data; }
+    function hvKin() { return get(/databases/$(database)/documents/linkkin/$(hvSes().tk)).data; }
+    // Đã nhập đúng số, link còn hiệu lực
+    function hvOk() {
+      return signedIn() && exists(/databases/$(database)/documents/phienlk/$(request.auth.uid))
+        && hvLk().on == true && hvLk().exp > request.time.toMillis() && hvSes().g == hvKin().phone;
+    }
+    function hvId() { return hvLk().hv; }
+    function luat() { return get(/databases/$(database)/documents/congkhai/datca).data; }
+    function ca(id) { return get(/databases/$(database)/documents/catrong/$(id)).data; }
+    function vnNow() { return request.time.toMillis() + 25200000; }
+    // Ca còn trống và nằm trong số ngày được đặt trước
+    function caDatDuoc(id) {
+      return ca(id).hv == '' && ca(id).x == 0
+        && (ca(id).dn - luat().min + 1) * 86400000 > vnNow()
+        && (ca(id).dn - luat().max) * 86400000 <= vnNow()
+        && get(/databases/$(database)/documents/lich/$(id)).data.studentId == ''
+        && get(/databases/$(database)/documents/lich/$(id)).data.status != 'x';
+    }
+    function datMoi(id) {
+      return hvOk() && request.resource.data.keys().hasOnly(['hv', 'at', 'huy', 'dy'])
+        && request.resource.data.dy == true
+        && request.resource.data.hv == hvId() && request.resource.data.huy == false
+        && request.resource.data.at is int
+        && request.resource.data.at > request.time.toMillis() - 600000
+        && request.resource.data.at < request.time.toMillis() + 600000
+        && hvKin().stop == '' && caDatDuoc(id);
+    }
+
+    // Link: ai có mã link mới đọc được link đó; không liệt kê được. Mỗi lần thử số đều bị đếm, tối đa 3.
+    match /linkdat/{tk} {
+      allow get: if signedIn();
+      allow list, delete: if isRole(['ql', 'kd', 'dh']);
+      allow create, update: if isRole(['ql', 'kd', 'dh']) && request.resource.data.exp <= request.time.toMillis() + 5270400000;
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+        && ((resource.data.on == true && resource.data.exp > request.time.toMillis()
+              && resource.data.n < 3 && request.resource.data.n == resource.data.n + 1
+              && getAfter(/databases/$(database)/documents/phienlk/$(request.auth.uid)).data.tk == tk)
+            || (request.resource.data.n == 0 && hvOk() && hvSes().tk == tk));
+    }
+    // Phiên của học viên: ghi số đã thử, chỉ ghi được cùng lúc với việc tăng số lần thử
+    match /phienlk/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tk', 'g', 'at'])
+        && request.resource.data.tk is string && request.resource.data.g is string && request.resource.data.g.size() <= 15
+        && get(/databases/$(database)/documents/linkdat/$(request.resource.data.tk)).data.n < 3
+        && getAfter(/databases/$(database)/documents/linkdat/$(request.resource.data.tk)).data.n
+           == get(/databases/$(database)/documents/linkdat/$(request.resource.data.tk)).data.n + 1;
+    }
+    match /linkkin/{tk} {
+      allow read, write: if isRole(['ql', 'kd', 'dh']);
+      allow get: if hvOk() && hvSes().tk == tk;
+    }
+    match /congkhai/{id} { allow read: if signedIn(); allow write: if isRole(['ql', 'kd', 'dh']); }
+    // Bảng ca cho học viên xem: chỉ giờ, nội dung, tên giáo viên, biển số xe
+    match /catrong/{id} {
+      allow read, write: if isRole(['ql', 'kd', 'dh']);
+      allow read: if hvOk() && (resource.data.hv == '' || resource.data.hv == hvId());
+      allow update: if hvOk() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hv'])
+        && getAfter(/databases/$(database)/documents/datca/$(id)).data.hv == hvId()
+        && ((resource.data.hv == '' && request.resource.data.hv == hvId()
+              && getAfter(/databases/$(database)/documents/datca/$(id)).data.huy == false)
+            || (resource.data.hv == hvId() && request.resource.data.hv == '-'
+              && getAfter(/databases/$(database)/documents/datca/$(id)).data.huy == true));
+    }
+    // Lượt đặt của học viên: mỗi ca một bản ghi nên không thể đặt trùng
+    match /datca/{id} {
+      allow read: if anyRole();
+      allow write: if isRole(['ql', 'kd', 'dh']);
+      allow read: if hvOk() && resource.data.hv == hvId();
+      allow create: if datMoi(id);
+      allow update: if resource.data.huy == true && datMoi(id);
+      allow update: if hvOk() && resource.data.hv == hvId() && resource.data.huy == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['huy', 'huyAt', 'huyBy'])
+        && request.resource.data.huy == true && request.resource.data.huyBy == 'hv'
+        && ca(id).hv == hvId() && ca(id).ts - request.time.toMillis() >= luat().cancel * 3600000;
+    }
+
     // Riêng Chủ
     match /taisan/{id} { allow read, write: if role() == 'chu'; }
     match /datanh/{id} { allow read, write: if role() == 'chu'; }
