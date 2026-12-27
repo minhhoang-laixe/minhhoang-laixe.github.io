@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Minh Hoàng"><meta name="theme-color" content="#0f2f57"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><link rel="icon" type="image/png" href="favicon.png?v=2"><link rel="manifest" href="manifest.webmanifest">
 <title>Minh Hoàng – Điều hành đào tạo</title>
 <meta name="claude:search" content="Ứng dụng điều hành trung tâm đào tạo lái xe theo phòng ban: lịch xe và phiên học, học viên, khách tiềm năng và cộng tác viên, sổ thu chi với phiếu chờ duyệt, công nợ học phí, lương, báo cáo và bảng phân quyền theo vai trò. Thanh bên xanh navy với điểm nhấn đỏ, dùng tốt trên điện thoại. Giống phần mềm quản lý trường dạy lái hoặc một ERP nhỏ.">
@@ -71,6 +71,8 @@ main{padding:0 var(--g) 100px;max-width:1320px;width:100%}
 </style>
 <style id="wpst"></style>
 <style>
+html,html *{touch-action:pan-x pan-y}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#zimg{border:0;padding:0;margin:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:#000}#zimg::backdrop{background:#000}#zimg>div{width:100%;height:100%;overflow:auto;display:flex;-webkit-overflow-scrolling:touch}#zimg img{flex:none;margin:auto;max-width:100%;max-height:100%;cursor:zoom-in}#zimg.z img{max-width:none;max-height:none;width:260vw;height:auto;cursor:zoom-out}#zimg button{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));right:14px;min-height:44px;border:0;border-radius:12px;padding:8px 16px;background:#fff;color:#0f2f57;font-weight:600}#zimg p{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;text-align:center;color:#fff;font-size:13px;pointer-events:none;text-shadow:0 1px 4px #000}
 /* nền trang chuyển màu, nằm sau banner và các ô */
 .stb{display:none}
 @media(max-width:860px){
@@ -293,6 +295,7 @@ dialog.wide{width:min(980px,96vw)}dialog::backdrop{background:#0a1220a6}
 <dialog id="dlg"></dialog>
 <button class="fab" id="fab" aria-label="Thêm mới">+</button>
 <div class="stb" aria-hidden="true"></div>
+<dialog id="zimg" aria-label="Xem ảnh"><button type="button">Đóng</button><div><img alt="Ảnh phóng to"></div><p>Chạm ảnh để phóng to hoặc thu nhỏ</p></dialog>
 <div id="toastBox"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1911,6 +1914,11 @@ function nenBg(w,al){w=nenReal(w);if(!w.m)return{t:'#f5f7fa',b:'#f5f7fa'};
  for(let i=0;i<=10;i++){const t=i/10;st.push((t<.5?mixok(a,m,t*2):mixok(m,z,t*2-1))+' '+t*100+'%')}
  const e=[[0,1],[.2,.88],[.4,.6],[.6,.3],[.8,.08],[1,0]];
  return{t:a,b:w.g.map(([x,y,rx,ry,c,o])=>`radial-gradient(${rx}% ${ry}% at ${x}% ${y+6}%,${e.map(([p,v])=>hexA(c,(o*k*v).toFixed(3))+' '+p*100+'%').join()})`).join()+`,linear-gradient(180deg,${st.join()})`}}
+for(const g of['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
+/* xem ảnh hoá đơn ngay trong app, chạm để phóng to */
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[target=_blank]'),z=$('#zimg');if(a&&a.querySelector('img')){e.preventDefault();e.stopPropagation();z.classList.remove('z');z.querySelector('img').src=a.href;z.showModal();return}
+ if(!z.open||!z.contains(e.target))return;e.stopPropagation();if(e.target.tagName==='BUTTON'){z.close();return}
+ if(e.target.tagName==='IMG'){const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,b=z.querySelector('div');if(z.classList.toggle('z')){b.scrollLeft=e.target.offsetWidth*x-b.clientWidth/2;b.scrollTop=e.target.offsetHeight*y-b.clientHeight/2}}},true);
 let lastNen='';function applyNen(){const w=curNen(),al=curNenA(),k=nenReal(w).id+al;if(k===lastNen)return;lastNen=k;const R=document.documentElement,n=nenBg(w,al);R.classList.toggle('nen',w.id!=='khong');R.style.setProperty('--nent',n.t);$('#wpst').textContent=w.id==='khong'?'':`:root.nen body::before{background:${n.b}}`}
 setInterval(()=>{try{applyNen()}catch{}},60000);
 let PREF={};
