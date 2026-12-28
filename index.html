@@ -756,7 +756,7 @@ function pActs(p,cl){
 
 /* ---------- Lịch dạy của tôi (giáo viên) ---------- */
 /* ---------- Nghỉ làm: giáo viên 6 ngày/tháng, nhân viên văn phòng 8 ngày/tháng ---------- */
-const LV={gv:6,nv:8,last:27};
+const LV={gv:6,nv:8,last:30};
 const LVT={dk:'Nghỉ đăng ký',phep:'Nghỉ phép'};
 const LVS={cho:'Chờ duyệt',ok:'Đã duyệt',x:'Từ chối',huy:'Đã huỷ'};
 const LVC={cho:'pend',ok:'ok',x:'x',huy:'g'};
@@ -769,7 +769,7 @@ const canApprove=n=>isGvPid(pidOf(n))?can('nghi.duyet'):can('nghi.nv');
 const leaves=(p,m)=>L('nghi').filter(n=>pidOf(n)===p&&['cho','ok'].includes(n.status)&&(!m||String(n.date).startsWith(m)));
 const leaveOn=(p,d)=>L('nghi').find(n=>pidOf(n)===p&&n.date===d&&['cho','ok'].includes(n.status));
 const offDay=(p,d)=>L('nghi').find(n=>pidOf(n)===p&&n.date===d&&n.status==='ok');
-const dkLast=m=>addM(m,-1)+'-'+pad(LV.last);
+const dkLast=m=>{const p=addM(m,-1);return p+'-'+pad(Math.min(LV.last,dim(p)))};/* tháng 2: ngày cuối tháng */
 const caOn=(p,d)=>L('lich').filter(l=>l.teacherId===p&&l.date===d&&l.status!=='x');
 function leaveReason(p,d,type,extra=[]){
  const T=TODAY(),m=d.slice(0,7),mx=maxOf(p),mine=[...leaves(p,m).map(n=>n.date),...extra.filter(x=>x.startsWith(m))];
@@ -817,7 +817,7 @@ function formLeave(type,forPid){
   ${picked.length?`<p class="sm" style="margin:8px 0 0">Ngày chọn: <b>${picked.sort().map(fd).join(', ')}</b>${picked.some(d=>caOn(p,d).length)?' <span class="red">· có ngày đang có ca</span>':''}</p>`:''}`};
  formLeave.st={get m(){return m},set m(v){m=v;draw()},toggle(d){picked=picked.includes(d)?picked.filter(x=>x!==d):[...picked,d];draw()}};
  openForm({title:by?`Ghi nghỉ cho ${pName(p)}`:'Đăng ký ngày nghỉ',saveLabel:'Gửi đăng ký',fields:[{k:'reason',l:'Ghi chú (không bắt buộc)',t:'area',w:1}],
-  extra:`<div id="dpbox"></div><p class="muted sm" style="margin:10px 0 0">Đăng ký ngày nghỉ của tháng sau trước ngày 28 tháng này. Tối đa ${mx} ngày/tháng, tính cả ngày phép.</p>`,
+  extra:`<div id="dpbox"></div><p class="muted sm" style="margin:10px 0 0">Đăng ký ngày nghỉ của tháng sau đến hết ngày ${LV.last} tháng này. Tối đa ${mx} ngày/tháng, tính cả ngày phép.</p>`,
   async onSave(o){if(!picked.length)return'Chọn ít nhất 1 ngày.';
    for(const d of picked.sort()){const why=leaveReason(p,d,'dk',picked.filter(x=>x<d));if(why&&!by)return`${fd(d)}: ${why}`}
    for(const d of picked)await save('nghi',uid('n'),leaveRec(p,{date:d,type:'dk',reason:o.reason,status:by?'ok':'cho',by:meId(),at:Date.now(),log:log({},by?'Ghi nghỉ hộ & duyệt':'Đăng ký nghỉ')}));
@@ -1138,7 +1138,7 @@ function kpiAuto(tid,m){const A=kpiCfg().auto||KPI_AUTO,fr=kpiCfg().from||'2027-
  const days=[...new Set(ps.filter(p=>p.date<lim||m!==MONTH()).map(p=>p.date))];
  const kmd=new Set(L('xekm').filter(k=>k.teacherId===tid).map(k=>k.date));
  for(const d of days.sort())if(!kmd.has(d))out.push({auto:1,crit:'app',date:d,pts:A.km,t:'Ngày dạy không nhập km xe đầu ngày'});
- for(const n of L('nghi'))if(n.teacherId===tid&&inM(n.date)&&n.type==='dk'&&!['huy','tu','x'].includes(n.status)&&n.at){const g=Math.round((pd(n.date)-pd(dOf(n.at)))/864e5);if(g<3)out.push({auto:1,crit:'cc',date:n.date,pts:A.leave,t:`Đăng ký nghỉ chỉ trước ${Math.max(0,g)} ngày (quy định 3 ngày)`})}
+ for(const n of L('nghi'))if(n.teacherId===tid&&inM(n.date)&&n.type==='dk'&&!['huy','tu','x'].includes(n.status)&&n.at){const g=Math.round((pd(n.date)-pd(dOf(n.at)))/864e5);if(g<3&&dOf(n.at)>dkLast(String(n.date).slice(0,7)))out.push({auto:1,crit:'cc',date:n.date,pts:A.leave,t:`Đăng ký nghỉ chỉ trước ${Math.max(0,g)} ngày (quy định 3 ngày)`})}
  return out}
 function kpiOf(tid,m){const C=kpiCfg().crit,man=L('kpiloi').filter(x=>x.teacherId===tid&&String(x.date).startsWith(m)&&x.status!=='huy'),au=kpiAuto(tid,m),all=[...au,...man];
  const by={};let tot=0;for(const c of C){const lost=c.mode==='hv'?0:all.filter(x=>x.crit===c.k).reduce((s,x)=>s+(+x.pts||0),0);const got=Math.max(0,c.max-lost);by[c.k]={...c,lost,got,n:all.filter(x=>x.crit===c.k).length};tot+=got}
@@ -1213,7 +1213,7 @@ const canNghiAny=()=>canAny('nghi.duyet','nghi.nv');
 const nghiPending=()=>L('nghi').filter(n=>n.status==='cho'&&canApprove(n)&&pidOf(n)!==meId());
 
 /* ---------- Nghỉ làm của tôi (nhân viên văn phòng) ---------- */
-V['nghi-cua-toi']={shell:()=>H('Nghỉ làm của tôi','<button class="btn" data-act="lvPhep">Xin nghỉ phép</button><button class="btn p" data-act="lvReg">Đăng ký ngày nghỉ</button>',`Tối đa ${LV.nv} ngày/tháng, tính cả 1 ngày phép · đăng ký tháng sau trước ngày 28 · Chủ trung tâm hoặc Quản lý duyệt.`)+`<div class="kpis" id="sk"></div><section class="panel"><h2>Lịch nghỉ của tôi <span class="r"><button class="btn s" data-act="nmp" aria-label="Tháng trước">‹</button><b id="sml" style="align-self:center;font-size:14px"></b><button class="btn s" data-act="nmn" aria-label="Tháng sau">›</button></span></h2><div id="scal"></div></section><section class="panel"><h2>Đơn nghỉ</h2><div id="slv"></div></section>`,
+V['nghi-cua-toi']={shell:()=>H('Nghỉ làm của tôi','<button class="btn" data-act="lvPhep">Xin nghỉ phép</button><button class="btn p" data-act="lvReg">Đăng ký ngày nghỉ</button>',`Tối đa ${LV.nv} ngày/tháng, tính cả 1 ngày phép · đăng ký tháng sau đến hết ngày ${LV.last} · Chủ trung tâm hoặc Quản lý duyệt.`)+`<div class="kpis" id="sk"></div><section class="panel"><h2>Lịch nghỉ của tôi <span class="r"><button class="btn s" data-act="nmp" aria-label="Tháng trước">‹</button><b id="sml" style="align-self:center;font-size:14px"></b><button class="btn s" data-act="nmn" aria-label="Tháng sau">›</button></span></h2><div id="scal"></div></section><section class="panel"><h2>Đơn nghỉ</h2><div id="slv"></div></section>`,
 fill(){
  const p=meId(),T=TODAY(),m=MONTH(),nx=nextRegMonth(),qn=leaveQuota(p,nx),qc=leaveQuota(p,m);
  $('#sk').innerHTML=kpis([['hero','Nghỉ '+fm(nx).toLowerCase(),`${qn.used}/${LV.nv}`,T<=dkLast(nx)?`hạn đăng ký ${fd(dkLast(nx))}`:'đã khoá đăng ký'],['','Nghỉ tháng này',`${qc.used}/${LV.nv}`,`${qc.ok} ngày đã duyệt`],[qc.phep?'':'g','Phép tháng này',`${1-qc.phep}/1`,qc.phep?'đã dùng':'dùng gấp được, báo trước 1 ngày']]);
@@ -1227,7 +1227,7 @@ fill(){
 }};
 
 /* ---------- Nghỉ làm (duyệt) ---------- */
-V.nghi={shell:()=>H('Nghỉ làm','<button class="btn p" data-act="lvFor">+ Ghi nghỉ hộ</button>',`Giáo viên tối đa ${LV.gv} ngày/tháng · văn phòng tối đa ${LV.nv} ngày/tháng · đều tính cả 1 ngày phép · đăng ký tháng sau trước ngày 28 · phép báo trước 1 ngày, nếu đã đủ ngày thì đổi lấy 1 ngày đã đăng ký.`)+`<div class="kpis" id="nk"></div><section class="panel"><h2>Đơn chờ duyệt</h2><div id="npend"></div></section><section class="panel"><h2>Lịch nghỉ <span class="r"><button class="btn s" data-act="nmp" aria-label="Tháng trước">‹</button><b id="nml" style="align-self:center;font-size:14px"></b><button class="btn s" data-act="nmn" aria-label="Tháng sau">›</button></span></h2><div id="ncal"></div><div class="legend"><span><i class="lvm d"></i>Nghỉ đăng ký</span><span><i class="lvm p"></i>Nghỉ phép</span><span><i class="lvm c"></i>Chờ duyệt</span></div></section><section class="panel"><details><summary style="cursor:pointer;font-weight:600">Đơn đã xử lý gần đây</summary><div id="ndone" style="margin-top:10px"></div></details></section>`,
+V.nghi={shell:()=>H('Nghỉ làm','<button class="btn p" data-act="lvFor">+ Ghi nghỉ hộ</button>',`Giáo viên tối đa ${LV.gv} ngày/tháng · văn phòng tối đa ${LV.nv} ngày/tháng · đều tính cả 1 ngày phép · đăng ký tháng sau đến hết ngày ${LV.last} · phép báo trước 1 ngày, nếu đã đủ ngày thì đổi lấy 1 ngày đã đăng ký.`)+`<div class="kpis" id="nk"></div><section class="panel"><h2>Đơn chờ duyệt</h2><div id="npend"></div></section><section class="panel"><h2>Lịch nghỉ <span class="r"><button class="btn s" data-act="nmp" aria-label="Tháng trước">‹</button><b id="nml" style="align-self:center;font-size:14px"></b><button class="btn s" data-act="nmn" aria-label="Tháng sau">›</button></span></h2><div id="ncal"></div><div class="legend"><span><i class="lvm d"></i>Nghỉ đăng ký</span><span><i class="lvm p"></i>Nghỉ phép</span><span><i class="lvm c"></i>Chờ duyệt</span></div></section><section class="panel"><details><summary style="cursor:pointer;font-weight:600">Đơn đã xử lý gần đây</summary><div id="ndone" style="margin-top:10px"></div></details></section>`,
 fill(){
  const m=U.nm,seeG=can('nghi.duyet'),seeS=can('nghi.nv');
  const vis=n=>isGvPid(pidOf(n))?seeG:seeS;
