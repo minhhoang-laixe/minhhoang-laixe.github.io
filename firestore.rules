@@ -159,6 +159,12 @@ service cloud.firestore {
         && ca(id).hv == hvId() && ca(id).ts - request.time.toMillis() >= luat().cancel * 3600000;
     }
 
+    // Link xem hồ sơ cho cộng tác viên: không cần đăng nhập, phải biết đúng mã link; không liệt kê được
+    match /ctvxem/{tk} {
+      allow get: if resource.data.on == true;
+      allow read, write: if isRole(['ql', 'kt', 'kd']);
+    }
+
     // Riêng Chủ
     match /taisan/{id} { allow read, write: if role() == 'chu'; }
     match /datanh/{id} { allow read, write: if role() == 'chu'; }
